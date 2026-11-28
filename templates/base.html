@@ -10,13 +10,13 @@
     /* Immediate theme & lang loader (prevents flash of unstyled theme/direction) */
     (function() {
       try {
-        var matchTheme = document.cookie.match(new RegExp('(?:^|; )reconforge_theme=([^;]*)'));
-        var theme = (matchTheme ? decodeURIComponent(matchTheme[1]) : null) || localStorage.getItem('reconforge_theme');
+        var matchTheme = document.cookie.match(new RegExp('(?:^|; )airwings_theme=([^;]*)'));
+        var theme = (matchTheme ? decodeURIComponent(matchTheme[1]) : null) || localStorage.getItem('airwings_theme');
         if (theme && ['default', 'telegram', 'crimson', 'cyberpunk'].indexOf(theme) !== -1) {
           document.documentElement.setAttribute('data-theme', theme);
         }
-        var matchLang = document.cookie.match(new RegExp('(?:^|; )reconforge_lang=([^;]*)'));
-        var lang = (matchLang ? decodeURIComponent(matchLang[1]) : null) || localStorage.getItem('reconforge_lang');
+        var matchLang = document.cookie.match(new RegExp('(?:^|; )airwings_lang=([^;]*)'));
+        var lang = (matchLang ? decodeURIComponent(matchLang[1]) : null) || localStorage.getItem('airwings_lang');
         if (lang && ['en', 'ar'].indexOf(lang) !== -1) {
           document.documentElement.setAttribute('data-lang', lang);
           document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
@@ -33,7 +33,7 @@
     <!-- Sidebar Navigation -->
     <aside class="sidebar">
       <a class="brand" href="/darkweb" onclick="if (location.pathname === '/darkweb') { event.preventDefault(); location.reload(); }">
-        <img src="/static/img/logo_{{ active_theme or 'default' }}.png" id="mainBrandLogo" class="brand-logo-img" alt="AeroWings" onerror="this.src='/static/img/logo.png'">
+        <img src="/static/img/logo_{{ active_theme or 'default' }}.png" id="mainBrandLogo" class="brand-logo-img" alt="Air Wings" onerror="this.src='/static/img/logo.png'">
         <span>
           AERO<span class="brand-light">WINGS</span>
           <small>{{ t('brand_sub') }}</small>
@@ -55,7 +55,7 @@
     <main class="main">
       <header class="topbar">
         <div>
-          <span class="crumb">AEROWINGS / </span>
+          <span class="crumb">AIRWINGS / </span>
           <span class="crumb-current">{% block crumb %}{{ t('overview') }}{% endblock %}</span>
         </div>
 
@@ -87,8 +87,8 @@
 
   <script>
     // Real-time parallel cross-tab & cross-port synchronization
-    const themeChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('reconforge_theme_sync') : null;
-    const langChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('reconforge_lang_sync') : null;
+    const themeChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('airwings_theme_sync') : null;
+    const langChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('airwings_lang_sync') : null;
 
     if (themeChannel) {
       themeChannel.onmessage = function(ev) {
@@ -142,10 +142,10 @@
       applyThemeDom(themeName);
 
       // 2. LocalStorage persistence
-      try { localStorage.setItem('reconforge_theme', themeName); } catch(e) {}
+      try { localStorage.setItem('airwings_theme', themeName); } catch(e) {}
 
       // 3. Cookie across all ports on 127.0.0.1 (path=/)
-      document.cookie = "reconforge_theme=" + encodeURIComponent(themeName) + "; path=/; max-age=31536000; SameSite=Lax";
+      document.cookie = "airwings_theme=" + encodeURIComponent(themeName) + "; path=/; max-age=31536000; SameSite=Lax";
 
       // 4. Real-time broadcast to all open tabs and ports
       if (themeChannel) {
@@ -170,10 +170,10 @@
       if (!['en', 'ar'].includes(langName)) langName = 'ar';
 
       // 1. LocalStorage
-      try { localStorage.setItem('reconforge_lang', langName); } catch(e) {}
+      try { localStorage.setItem('airwings_lang', langName); } catch(e) {}
 
       // 2. Cookie
-      document.cookie = "reconforge_lang=" + encodeURIComponent(langName) + "; path=/; max-age=31536000; SameSite=Lax";
+      document.cookie = "airwings_lang=" + encodeURIComponent(langName) + "; path=/; max-age=31536000; SameSite=Lax";
 
       // 3. Broadcast to all open tabs
       if (langChannel) {

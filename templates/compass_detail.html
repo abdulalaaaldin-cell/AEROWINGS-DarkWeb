@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Compass Triage #{{ run.id }} · {{ run.domain }} · AeroWings{% endblock %}
+{% block title %}Compass Triage #{{ run.id }} · {{ run.domain }} · Air Wings{% endblock %}
 {% block crumb %}<a href="/compass">COMPASS</a> / #{{ '%03d'|format(run.id) }} / {{ run.domain|upper }}{% endblock %}
 
 {% block content %}
@@ -374,7 +374,7 @@
     <div style="margin-bottom:14px;">
       <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:12px;color:var(--text-bright);">
         <input type="checkbox" name="authorized_tier2" value="yes" required style="margin-top:3px;">
-        <span><strong>I confirm separate authorization for active probing.</strong> I explicitly authorize AeroWings to send benign HTTP requests to probe for SQLi error signatures, path traversal, and exposed resources on {{ run.domain }}.</span>
+        <span><strong>I confirm separate authorization for active probing.</strong> I explicitly authorize Air Wings to send benign HTTP requests to probe for SQLi error signatures, path traversal, and exposed resources on {{ run.domain }}.</span>
       </label>
     </div>
     <button type="submit" class="btn danger" style="padding:10px 20px;font-weight:700;font-size:13px;">

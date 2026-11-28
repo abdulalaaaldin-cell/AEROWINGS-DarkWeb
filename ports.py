@@ -1,4 +1,4 @@
-"""Shared, dynamic port selection for ReconForge / AeroWings launchers.
+"""Shared, dynamic port selection for Air Wings / Air Wings launchers.
 
 The preferred ports are kept first so that if Windows ever frees 5000/5001
 (they are commonly reserved by Hyper-V / WSL), they are used again

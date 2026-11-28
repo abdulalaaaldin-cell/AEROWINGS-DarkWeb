@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}{{ t('settings_title') }} · AeroWings{% endblock %}
+{% block title %}{{ t('settings_title') }} · Air Wings{% endblock %}
 {% block crumb %}{{ t('settings_crumb') }}{% endblock %}
 
 {% block content %}
@@ -373,7 +373,7 @@
       <tbody>
         <tr>
           <td style="color:var(--cyan);font-family:var(--mono);">01</td>
-          <td><strong style="color:var(--cyan);font-family:var(--mono);">reconforge-telemetry.mil</strong></td>
+          <td><strong style="color:var(--cyan);font-family:var(--mono);">airwings-telemetry.mil</strong></td>
           <td><span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);">{{ t('ready') }}</span></td>
           <td style="font-family:var(--mono);">443 / HTTPS</td>
           <td style="color:var(--text-dim);">Automated Pipeline Monitor</td>
@@ -475,8 +475,8 @@ function setAppTheme(theme) {
 
   // Immediate visual application
   document.documentElement.setAttribute('data-theme', theme);
-  localStorage.setItem('reconforge_theme', theme);
-  document.cookie = 'reconforge_theme=' + encodeURIComponent(theme) + '; path=/; max-age=31536000; SameSite=Lax';
+  localStorage.setItem('airwings_theme', theme);
+  document.cookie = 'airwings_theme=' + encodeURIComponent(theme) + '; path=/; max-age=31536000; SameSite=Lax';
 
   // Update card active classes
   document.querySelectorAll('.theme-card-option').forEach(c => c.classList.remove('active-theme'));
@@ -519,8 +519,8 @@ function setAppLang(lang) {
 
   document.documentElement.setAttribute('data-lang', lang);
   document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
-  localStorage.setItem('reconforge_lang', lang);
-  document.cookie = 'reconforge_lang=' + encodeURIComponent(lang) + '; path=/; max-age=31536000; SameSite=Lax';
+  localStorage.setItem('airwings_lang', lang);
+  document.cookie = 'airwings_lang=' + encodeURIComponent(lang) + '; path=/; max-age=31536000; SameSite=Lax';
 
   fetch('/api/set-lang', {
     method: 'POST',
