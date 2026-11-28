@@ -1,0 +1,440 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('report_title') }} · AeroWings{% endblock %}
+{% block crumb %}{{ t('btn_export_report')|upper }}{% endblock %}
+
+{% block content %}
+<style>
+  @media print {
+    .no-print, .topbar, .sidebar, .recon-nav, button.no-print, a.no-print {
+      display: none !important;
+    }
+    body, .main-content, .content-body {
+      background: #ffffff !important;
+      color: #111827 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .report-card, .panel {
+      background: #ffffff !important;
+      border: 1px solid #d1d5db !important;
+      color: #111827 !important;
+      box-shadow: none !important;
+      break-inside: avoid;
+    }
+    .report-header {
+      border-bottom: 2px solid #111827 !important;
+    }
+    .stat-card {
+      border: 1px solid #d1d5db !important;
+      background: #f9fafb !important;
+      color: #111827 !important;
+    }
+    .stat-card strong {
+      color: #111827 !important;
+    }
+    .data-table th {
+      background: #f3f4f6 !important;
+      color: #111827 !important;
+      border: 1px solid #d1d5db !important;
+    }
+    .data-table td {
+      color: #1f2937 !important;
+      border: 1px solid #e5e7eb !important;
+    }
+  }
+
+  .report-container {
+    max-width: 1100px;
+    margin: 0 auto 50px auto;
+  }
+  .report-header-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--line-strong);
+    padding-bottom: 20px;
+    margin-bottom: 26px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .report-classification-badge {
+    background: var(--red-bg);
+    color: var(--red);
+    border: 1.5px solid var(--red-border);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    letter-spacing: 1.5px;
+    font-weight: 800;
+    padding: 6px 14px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+  .report-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .report-meta-item {
+    background: var(--panel-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+  }
+  .report-meta-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 4px;
+  }
+  .report-meta-val {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-bright);
+    font-family: var(--font-mono);
+  }
+  .action-bar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+</style>
+
+<div class="report-container">
+  <!-- Actions bar (hidden during print) -->
+  <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding:12px 16px;background:var(--panel-secondary);border:1px solid var(--border);border-radius:8px;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <a href="javascript:history.back()" class="btn ghost" style="padding:6px 14px;font-size:12px;">← {{ t('back_to_recon') if t('back_to_recon') != 'back_to_recon' else 'Back' }}</a>
+      <span class="report-classification-badge">{{ t('report_classification') }}</span>
+    </div>
+    <div class="action-bar">
+      <button onclick="window.print()" class="btn primary" style="background:var(--cyan);color:var(--bg);font-weight:700;padding:8px 20px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+        <span>🖨️</span>
+        <span>Print / Save PDF</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Header Banner -->
+  <div class="report-header-banner">
+    <div>
+      <div class="eyebrow" style="color:var(--cyan);font-weight:700;">{{ t('report_summary_eyebrow') }}</div>
+      <h1 style="font-size:26px;margin:4px 0 8px 0;display:flex;align-items:center;gap:10px;">
+        <span>🛡️</span>
+        <span>{{ t('report_title') }}</span>
+      </h1>
+      <p style="margin:0;color:var(--text-dim);font-size:13px;max-width:680px;line-height:1.5;">
+        {{ t('report_summary_text') }}
+      </p>
+    </div>
+    <div style="text-align:right;">
+      <div class="report-meta-label">{{ t('report_generated') }}</div>
+      <div style="font-family:var(--font-mono);font-size:14px;color:var(--cyan);font-weight:700;">{{ generated_at }}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">AEROWINGS INTELLIGENCE SUITE</div>
+    </div>
+  </div>
+
+  {% if report_type == "darkweb" %}
+  <!-- ======================================================== -->
+  <!-- DARKWEB THREAT INTELLIGENCE EXECUTIVE REPORT             -->
+  <!-- ======================================================== -->
+  
+  <!-- Metrics Grid -->
+  <div class="stats-grid" style="margin-bottom:24px;">
+    <div class="stat-card" style="border-top:3px solid var(--red);">
+      <div class="stat-top">
+        <span>{{ t('dw_stat_total') }}</span>
+        <span style="color:var(--red);">⚠️</span>
+      </div>
+      <strong style="color:var(--red);">{{ stats.total_records }}</strong>
+      <div class="stat-foot">{{ t('dw_stat_total_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:3px solid var(--blue);">
+      <div class="stat-top">
+        <span>{{ t('dw_stat_unique') }}</span>
+        <span style="color:var(--blue);">🌐</span>
+      </div>
+      <strong style="color:var(--blue);">{{ stats.unique_domains }}</strong>
+      <div class="stat-foot">{{ t('dw_stat_unique_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:3px solid var(--cyan);">
+      <div class="stat-top">
+        <span>{{ t('telemetry_stat_machines') }}</span>
+        <span style="color:var(--cyan);">💻</span>
+      </div>
+      <strong style="color:var(--cyan);">{{ telemetry|length }}</strong>
+      <div class="stat-foot">{{ t('telemetry_stat_machines_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:3px solid var(--orange);">
+      <div class="stat-top">
+        <span>{{ t('telemetry_stat_wallets') }}</span>
+        <span style="color:var(--orange);">🪙</span>
+      </div>
+      <strong style="color:var(--orange);">{{ crypto|length }}</strong>
+      <div class="stat-foot">{{ t('telemetry_stat_wallets_sub') }}</div>
+    </div>
+  </div>
+
+  <!-- Top Breached Domains Section -->
+  <div class="panel" style="margin-bottom:24px;">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow" style="color:var(--cyan);">TOP TARGET EXPOSURES</div>
+        <h3 style="margin:2px 0;">{{ t('modal_domains_title') }}</h3>
+      </div>
+      <span class="badge" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);">High Exposure</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="width:60px;">#</th>
+            <th>Domain / Host</th>
+            <th style="width:180px;text-align:right;">Compromised Accounts</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if top_domains %}
+            {% for item in top_domains %}
+            <tr>
+              <td style="font-family:var(--font-mono);color:var(--muted);">{{ '%02d'|format(loop.index) }}</td>
+              <td style="font-family:var(--font-mono);font-weight:700;color:var(--cyan);">{{ item.domain }}</td>
+              <td style="text-align:right;font-family:var(--font-mono);font-weight:700;color:var(--red);">{{ item.count }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="3" style="text-align:center;padding:24px;color:var(--muted);">No domain leak stats available.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Victim Machine Telemetry Section -->
+  <div class="panel" style="margin-bottom:24px;">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow" style="color:var(--purple);">VICTIM TELEMETRY</div>
+        <h3 style="margin:2px 0;">{{ t('telemetry_title') }}</h3>
+      </div>
+      <span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);">{{ telemetry|length }} Records</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th>{{ t('telemetry_th_ip') }}</th>
+            <th>{{ t('telemetry_th_user') }}</th>
+            <th>{{ t('telemetry_th_os') }}</th>
+            <th>{{ t('telemetry_th_cpu') }}</th>
+            <th>{{ t('telemetry_th_gpu') }}</th>
+            <th>{{ t('telemetry_th_source') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if telemetry %}
+            {% for row in telemetry %}
+            <tr>
+              <td style="font-family:var(--font-mono);color:var(--cyan);font-weight:700;">{{ row.victim_ip or '—' }}</td>
+              <td style="font-family:var(--font-mono);">{{ row.victim_username or '—' }}</td>
+              <td>{{ row.os_version or '—' }}</td>
+              <td style="font-size:11px;color:var(--text-dim);">{{ row.hardware_cpu or '—' }}</td>
+              <td style="font-size:11px;color:var(--text-dim);">{{ row.hardware_gpu or '—' }}</td>
+              <td style="font-size:11px;font-family:var(--font-mono);color:var(--muted);">{{ row.source_file or '—' }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">{{ t('telemetry_no_records') }}</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Crypto Wallet Artifacts Section -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow" style="color:var(--orange);">BLOCKCHAIN INTEL</div>
+        <h3 style="margin:2px 0;">{{ t('crypto_title') }}</h3>
+      </div>
+      <span class="badge" style="background:var(--orange-bg);color:var(--orange);border:1px solid var(--orange-border);">{{ crypto|length }} Assets</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="width:180px;">{{ t('crypto_th_type') }}</th>
+            <th>{{ t('crypto_th_details') }}</th>
+            <th>{{ t('crypto_th_path') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if crypto %}
+            {% for c in crypto %}
+            <tr>
+              <td style="font-weight:700;color:var(--orange);font-family:var(--font-mono);">{{ c.wallet_type }}</td>
+              <td style="font-family:var(--font-mono);font-size:12px;color:var(--cyan);">{{ c.extracted_details }}</td>
+              <td style="font-family:var(--font-mono);font-size:11px;color:var(--muted);">{{ c.source_path }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="3" style="text-align:center;padding:24px;color:var(--muted);">{{ t('crypto_no_records') }}</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% elif report_type == "target" %}
+  <!-- ======================================================== -->
+  <!-- TARGET RECONNAISSANCE & ATTACK SURFACE EXECUTIVE REPORT   -->
+  <!-- ======================================================== -->
+
+  <div class="report-meta-grid">
+    <div class="report-meta-item">
+      <div class="report-meta-label">TARGET DOMAIN</div>
+      <div class="report-meta-val" style="color:var(--cyan);">{{ target.domain }}</div>
+    </div>
+    <div class="report-meta-item">
+      <div class="report-meta-label">PROJECT SCOPE</div>
+      <div class="report-meta-val">{{ target.project_name }}</div>
+    </div>
+    <div class="report-meta-item">
+      <div class="report-meta-label">TARGET ID</div>
+      <div class="report-meta-val">#{{ '%04d'|format(target.id) }}</div>
+    </div>
+    <div class="report-meta-item">
+      <div class="report-meta-label">TOTAL ASSETS</div>
+      <div class="report-meta-val" style="color:var(--mint);">{{ assets|length }}</div>
+    </div>
+  </div>
+
+  <!-- Asset Counts Breakdown -->
+  <div class="stats-grid" style="margin-bottom:24px;">
+    <div class="stat-card" style="border-top:3px solid var(--cyan);">
+      <div class="stat-top"><span>{{ t('target_subdomains') }}</span><span style="color:var(--cyan);">🌐</span></div>
+      <strong style="color:var(--cyan);">{{ asset_counts.get('subdomain', 0) }}</strong>
+      <div class="stat-foot">{{ t('target_subdomains_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:3px solid var(--blue);">
+      <div class="stat-top"><span>{{ t('target_live_hosts') }}</span><span style="color:var(--blue);">⚡</span></div>
+      <strong style="color:var(--blue);">{{ asset_counts.get('live_host', 0) }}</strong>
+      <div class="stat-foot">{{ t('target_live_hosts_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:3px solid var(--orange);">
+      <div class="stat-top"><span>{{ t('target_web_urls') }}</span><span style="color:var(--orange);">🔗</span></div>
+      <strong style="color:var(--orange);">{{ asset_counts.get('url', 0) }}</strong>
+      <div class="stat-foot">{{ t('target_web_urls_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:3px solid var(--purple);">
+      <div class="stat-top"><span>{{ t('target_open_ports') }}</span><span style="color:var(--purple);">🔌</span></div>
+      <strong style="color:var(--purple);">{{ asset_counts.get('port', 0) }}</strong>
+      <div class="stat-foot">{{ t('target_open_ports_sub') }}</div>
+    </div>
+  </div>
+
+  <!-- Discovered Assets Table -->
+  <div class="panel" style="margin-bottom:24px;">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow" style="color:var(--cyan);">EXPOSURE INVENTORY</div>
+        <h3 style="margin:2px 0;">Discovered Asset Inventory</h3>
+      </div>
+      <span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);">{{ assets|length }} Discovered</span>
+    </div>
+    <div class="table-wrap" style="max-height:480px;overflow-y:auto;">
+      <table class="data-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="width:60px;">#</th>
+            <th style="width:140px;">Asset Kind</th>
+            <th>Discovered Value</th>
+            <th style="width:120px;">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if assets %}
+            {% for a in assets %}
+            <tr>
+              <td style="font-family:var(--font-mono);color:var(--muted);">{{ '%03d'|format(loop.index) }}</td>
+              <td>
+                <span class="badge" style="
+                  {% if a.kind == 'subdomain' %}background:rgba(6,182,212,0.15);color:var(--cyan);border:1px solid var(--cyan);
+                  {% elif a.kind == 'live_host' %}background:rgba(16,185,129,0.15);color:var(--mint);border:1px solid var(--mint);
+                  {% elif a.kind == 'port' %}background:rgba(168,85,247,0.15);color:var(--purple);border:1px solid var(--purple);
+                  {% else %}background:rgba(249,115,22,0.15);color:var(--orange);border:1px solid var(--orange);{% endif %}
+                ">{{ a.kind|upper }}</span>
+              </td>
+              <td style="font-family:var(--font-mono);font-weight:600;color:var(--text-bright);">{{ a.value }}</td>
+              <td style="font-family:var(--font-mono);font-size:12px;color:{{ 'var(--mint)' if a.status == 'tested' else 'var(--muted)' }};">
+                {{ '✓ Tested' if a.status == 'tested' else '○ Untested' }}
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--muted);">No assets recorded for this target yet.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Scan Execution History -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow" style="color:var(--cyan);">AUDIT TRAIL</div>
+        <h3 style="margin:2px 0;">Automated Scan Executions</h3>
+      </div>
+      <span class="badge" style="background:var(--panel-secondary);border:1px solid var(--border);">{{ scans|length }} Runs</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th>Scan Type</th>
+            <th>Tool Binary</th>
+            <th>Status</th>
+            <th>Execution Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if scans %}
+            {% for s in scans %}
+            <tr>
+              <td style="font-weight:700;color:var(--cyan);font-family:var(--font-mono);">{{ s.scan_type or 'recon' }}</td>
+              <td style="font-family:var(--font-mono);font-size:12px;">{{ s.tool_name or 'engine' }}</td>
+              <td>
+                <span class="badge" style="background:{{ 'var(--mint-bg)' if s.status == 'completed' else 'var(--orange-bg)' }};color:{{ 'var(--mint)' if s.status == 'completed' else 'var(--orange)' }};border:1px solid {{ 'var(--mint-border)' if s.status == 'completed' else 'var(--orange-border)' }};">
+                  {{ s.status|upper }}
+                </span>
+              </td>
+              <td style="font-family:var(--font-mono);font-size:11px;color:var(--muted);">{{ s.created_at }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--muted);">No scan runs recorded yet.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% endif %}
+
+  <!-- Printable Footer -->
+  <div style="margin-top:36px;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);font-family:var(--font-mono);">
+    <div>AEROWINGS CYBERSECURITY & THREAT ASSESSMENT PLATFORM</div>
+    <div>CLASSIFICATION: {{ t('report_classification') }}</div>
+  </div>
+</div>
+{% endblock %}

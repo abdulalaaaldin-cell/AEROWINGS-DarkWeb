@@ -1,0 +1,940 @@
+{% extends 'base.html' %}
+{% block title %}{{ target.domain }} · Target Profile · AeroWings{% endblock %}
+{% block crumb %}<a href="/recon">{{ t('nav_recon')|upper }}</a> / <a href="/projects/{{ target.project_id }}">{{ target.project_name|upper }}</a> / {{ target.domain|upper }}{% endblock %}
+
+{% block content %}
+<script src="https://d3js.org/d3.v7.min.js"></script>
+
+<!-- Target Switcher Toolbar -->
+{% if all_targets and all_targets|length > 1 %}
+<div class="recon-switcher-bar" style="display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:8px;padding:8px 16px;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
+    <span style="font-size:11px;font-family:var(--font-mono);color:var(--text-dim);letter-spacing:1px;font-weight:700;">{{ t('target_recon_lbl') }}</span>
+    <select onchange="window.location.href='/recon?target_id=' + this.value" style="background:var(--panel-secondary);border:1px solid var(--border);border-radius:6px;padding:5px 12px;color:var(--cyan);font-size:13px;font-weight:700;cursor:pointer;">
+      {% for t in all_targets %}
+      <option value="{{ t.id }}" {% if target.id == t.id %}selected{% endif %}>
+        {{ t.domain }} &nbsp;·&nbsp; Project: {{ t.project_name }}
+      </option>
+      {% endfor %}
+    </select>
+  </div>
+  <a class="btn ghost" href="/projects" style="font-size:11px;padding:4px 10px;">{{ t('target_manage_scope') }}</a>
+</div>
+{% endif %}
+
+<!-- Target Profile Header -->
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">RECON TARGET / {{ '%03d'|format(target.id) }}</div>
+    <h1>{{ target.domain }}</h1>
+    <p>{{ target.label or t('target_auth_domain') }} · Project: <a class="text-link" href="/projects/{{ target.project_id }}" style="color:var(--cyan);text-decoration:none;">{{ target.project_name }}</a></p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <a class="btn primary" href="/compass?target_id={{ target.id }}" style="background:linear-gradient(135deg, var(--cyan), var(--blue));color:var(--panel);font-weight:700;box-shadow:0 0 15px var(--mint-border);display:inline-flex;align-items:center;gap:6px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+      <span>{{ t('target_attack_compass_btn') }}</span>
+    </a>
+    <a class="btn ghost" href="/targets/{{ target.id }}/report" target="_blank" style="display:inline-flex;align-items:center;gap:6px;"><span>📄</span><span>{{ t('btn_export_report') }}</span></a>
+    <a class="btn ghost" href="/targets/{{ target.id }}/export?kind=all&format=txt">⇣ TXT</a>
+    <a class="btn ghost" href="/targets/{{ target.id }}/export?kind=all&format=csv">⇣ CSV</a>
+    <form method="post" action="/targets/{{ target.id }}/delete" onsubmit="return confirm('Delete {{ target.domain }} and all collected assets?');" style="display:inline;">
+      <button class="btn danger" type="submit">{{ t('target_delete_btn') }}</button>
+    </form>
+  </div>
+</div>
+
+<!-- Target Metric Summary Banner -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-top"><span>{{ t('target_subdomains') }}</span><span style="color:var(--cyan);">●</span></div>
+    <strong id="stat-subdomains">{{ stats.subdomains }}</strong>
+    <div class="stat-foot">{{ t('target_subdomains_sub') }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top"><span>{{ t('target_live_hosts') }}</span><span style="color:var(--blue);">●</span></div>
+    <strong id="stat-hosts">{{ stats.live_hosts }}</strong>
+    <div class="stat-foot">{{ t('target_live_hosts_sub') }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top"><span>{{ t('target_web_urls') }}</span><span style="color:var(--orange);">●</span></div>
+    <strong id="stat-urls">{{ stats.urls }}</strong>
+    <div class="stat-foot">{{ t('target_web_urls_sub') }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top"><span>{{ t('target_open_ports') }}</span><span style="color:var(--purple);">●</span></div>
+    <strong id="stat-ports">{{ stats.ports }}</strong>
+    <div class="stat-foot">{{ t('target_open_ports_sub') }}</div>
+  </div>
+</div>
+
+<!-- Main Operational Layout -->
+<div class="two-col target-columns">
+  <!-- LEFT: Reconnaissance Engine Controller -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">{{ t('target_auto_engine') }}</div>
+        <h3>{{ t('target_pipeline_title') }}</h3>
+      </div>
+      <span class="tag good">{{ t('target_bg_engine') }}</span>
+    </div>
+    <p class="panel-copy">
+      Run a continuous discovery scan against <strong>{{ target.domain }}</strong>.
+      Our pipeline maps subdomains, probes live hosts, crawls endpoints, and detects open ports entirely in the background.
+    </p>
+
+    <!-- LIVE SCAN PROGRESS BOX (Active Scan) -->
+    <div id="scan-progress-box" class="scan-progress-box" style="display:{{ 'block' if scan_active else 'none' }};margin-top:14px;">
+      <div class="scan-progress-header">
+        <div>
+          <span class="pulse"></span>
+          <span id="scan-phase-text">{{ t('target_scan_in_progress') }}</span>
+        </div>
+        <form method="post" action="/targets/{{ target.id }}/cancel" style="display:inline;" onsubmit="return confirm('Stop the active background scan?');">
+          <button class="btn danger" style="padding:3px 8px;font-size:10px;" type="submit">⏹ Cancel</button>
+        </form>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="scan-progress-bar" style="width:0%"></div>
+      </div>
+      <div class="scan-progress-footer">
+        <span id="scan-assets-live">Live assets: {{ stats.total }}</span>
+        <span id="scan-pct-text">0%</span>
+      </div>
+      <div class="scan-live-notice">
+        <span>{{ t('target_bg_notice') }}</span>
+      </div>
+    </div>
+
+    <!-- RECON MODE SELECTOR -->
+    <div class="recon-mode-picker" id="mode-picker-wrap" style="display:{{ 'none' if scan_active else 'grid' }};">
+      <div class="mode-card active" id="mode-card-fast" onclick="selectReconMode('fast')">
+        <div class="mode-card-header">
+          <div class="mode-card-title">
+            <input type="radio" name="mode_choice" id="radio-fast" checked>
+            <span>{{ t('target_fast_recon') }}</span>
+          </div>
+          <span class="mode-badge fast">{{ t('target_fast_time') }}</span>
+        </div>
+        <p>Subdomains & 50-thread live host probing. Fast & reliable results in under 1 minute.</p>
+      </div>
+
+      <div class="mode-card" id="mode-card-deep" onclick="selectReconMode('deep')">
+        <div class="mode-card-header">
+          <div class="mode-card-title">
+            <input type="radio" name="mode_choice" id="radio-deep">
+            <span>{{ t('target_deep_recon') }}</span>
+          </div>
+          <span class="mode-badge deep">{{ t('target_deep_badge') }}</span>
+        </div>
+        <p>Exhaustive attack surface mapping with deep web crawling, archive scraping & port sweeps.</p>
+      </div>
+    </div>
+
+    <!-- ONE SCAN BUTTON FORM (Idle) -->
+    <form method="post" action="/targets/{{ target.id }}/scan" class="tool-form" id="scan-form" style="display:{{ 'none' if scan_active else 'block' }};">
+      <input type="hidden" name="mode" id="selected-mode-input" value="fast">
+      <label class="checkline">
+        <input type="checkbox" name="authorized" value="yes" required>
+        {{ t('target_auth_box') }}
+      </label>
+      <button class="btn primary full scan-btn" type="submit" id="start-scan-btn">
+        <span id="btn-label-text">{{ t('target_launch_fast_btn') }}</span>
+      </button>
+    </form>
+
+    <!-- PIPELINE CHECKLIST (Dynamic based on Fast / Deep mode) -->
+    <div class="pipeline-stages">
+      <div class="eyebrow" style="margin-top:16px;margin-bottom:2px;" id="stages-eyebrow">{{ t('target_stages_fast') }}</div>
+
+      <!-- Stage 1 (Both) -->
+      <div class="stage-card" id="stage-card-1">
+        <div class="stage-card-num">01</div>
+        <div class="stage-card-info">
+          <b>{{ t('target_s1_title') }}</b>
+          <small id="stage-desc-1">Passive OSINT & certificate transparency (subfinder)</small>
+        </div>
+        <div class="stage-status-icon" id="stage-icon-1">
+          {% if stages_state.get(1) == 'completed' %}<span style="color:var(--cyan);">✓</span>
+          {% elif stages_state.get(1) == 'running' %}<span class="spinner" style="color:var(--cyan);">⌁</span>
+          {% else %}<span style="color:var(--muted);">⚪</span>{% endif %}
+        </div>
+      </div>
+
+      <!-- Stage 2 (Both) -->
+      <div class="stage-card" id="stage-card-2">
+        <div class="stage-card-num">02</div>
+        <div class="stage-card-info">
+          <b>{{ t('target_s2_title') }}</b>
+          <small id="stage-desc-2">50-thread concurrent HTTP probe & DNS resolver (httpx + dnsx)</small>
+        </div>
+        <div class="stage-status-icon" id="stage-icon-2">
+          {% if stages_state.get(2) == 'completed' %}<span style="color:var(--cyan);">✓</span>
+          {% elif stages_state.get(2) == 'running' %}<span class="spinner" style="color:var(--cyan);">⌁</span>
+          {% else %}<span style="color:var(--muted);">⚪</span>{% endif %}
+        </div>
+      </div>
+
+      <!-- Stage 3 (Deep Only) -->
+      <div class="stage-card deep-stage" id="stage-card-3" style="display:none;">
+        <div class="stage-card-num">03</div>
+        <div class="stage-card-info">
+          <b>{{ t('target_s3_title') }}</b>
+          <small>Archive scraping & web crawler (gau + waybackurls + katana)</small>
+        </div>
+        <div class="stage-status-icon" id="stage-icon-3">
+          {% if stages_state.get(3) == 'completed' %}<span style="color:var(--cyan);">✓</span>
+          {% elif stages_state.get(3) == 'running' %}<span class="spinner" style="color:var(--cyan);">⌁</span>
+          {% else %}<span style="color:var(--muted);">⚪</span>{% endif %}
+        </div>
+      </div>
+
+      <!-- Stage 4 (Deep Only) -->
+      <div class="stage-card deep-stage" id="stage-card-4" style="display:none;">
+        <div class="stage-card-num">04</div>
+        <div class="stage-card-info">
+          <b>{{ t('target_s4_title') }}</b>
+          <small>Network port & service discovery (naabu at 250 pkts/s)</small>
+        </div>
+        <div class="stage-status-icon" id="stage-icon-4">
+          {% if stages_state.get(4) == 'completed' %}<span style="color:var(--cyan);">✓</span>
+          {% elif stages_state.get(4) == 'running' %}<span class="spinner" style="color:var(--cyan);">⌁</span>
+          {% else %}<span style="color:var(--muted);">⚪</span>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- SUBDOMAIN TAKEOVER AUDITOR -->
+    <div class="panel" style="margin-top:16px;border:1px solid var(--line);background:var(--panel-secondary);">
+      <div class="panel-head" style="margin-bottom:8px;">
+        <div>
+          <div class="eyebrow" style="color:var(--orange);font-weight:700;">DNS RESILIENCE AUDIT</div>
+          <h4 style="margin:2px 0;">{{ t('takeover_title') }}</h4>
+        </div>
+        <span class="badge" style="background:var(--orange-bg);color:var(--orange);border:1px solid var(--orange-border);">CNAME Probe</span>
+      </div>
+      <p style="font-size:12px;color:var(--text-dim);margin-bottom:12px;line-height:1.4;">
+        {{ t('takeover_desc') }}
+      </p>
+      <button type="button" class="btn" id="btn-takeover-check" onclick="runTakeoverCheck({{ target.id }})" style="width:100%;background:var(--panel);border:1.5px solid var(--orange);color:var(--orange);font-weight:700;padding:9px 14px;cursor:pointer;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:8px;">
+        <span>🛡️</span>
+        <span id="takeover-btn-text">{{ t('takeover_btn_check') }}</span>
+      </button>
+      <div id="takeover-result-box" style="display:none;margin-top:14px;"></div>
+    </div>
+
+    {% if stats.total > 0 %}
+    <form method="post" action="/targets/{{ target.id }}/clear-assets" onsubmit="return confirm('Clear all collected assets for this target?');" style="margin-top:16px;">
+      <button class="btn ghost" style="width:100%;font-size:11px;color:var(--muted);" type="submit">Clear Asset Inventory</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <!-- RIGHT: Attack Surface Inventory & Interactive Attack Graph -->
+  <div class="panel" style="padding:16px;">
+    <!-- View Switcher Tabs -->
+    <div class="view-tabs" style="display:flex;gap:10px;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:10px;">
+      <button class="view-tab-btn active" id="btn-view-grid" onclick="switchTargetView('grid')">
+        <span>📋 {{ t('target_discovered_assets_title') }}</span>
+      </button>
+      <button class="view-tab-btn" id="btn-view-graph" onclick="switchTargetView('graph')">
+        <span>🌐 {{ t('graph_tab_btn') }}</span>
+      </button>
+    </div>
+
+    <!-- 1. GRID VIEW -->
+    <div id="target-grid-view">
+    <div class="panel-head" style="margin-bottom:12px;">
+      <div>
+        <div class="eyebrow">ATTACK SURFACE INVENTORY</div>
+        <h3>{{ t('target_discovered_assets_title') }} <span class="count-bubble" id="asset-count-badge">{{ stats.total }}</span></h3>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn ghost" id="mark-visible-tested-btn" style="padding:5px 10px;font-size:11px;" onclick="markVisibleTested()">✓ Mark Visible Tested</button>
+        <button class="btn ghost" id="copy-visible-btn" style="padding:5px 10px;font-size:11px;" onclick="copyVisibleAssets()">{{ t('target_copy_visible') }}</button>
+        <a class="btn ghost" style="padding:5px 10px;font-size:11px;" href="/targets/{{ target.id }}/export?kind=all&format=txt">⇣ Export</a>
+      </div>
+    </div>
+
+    <!-- Data Grid Container with Sticky Header & Pagination -->
+    <div class="grid-container">
+      <!-- Toolbar -->
+      <div class="grid-toolbar">
+        <div class="grid-filter-tabs">
+          <button class="tab-btn active" data-filter="all" onclick="setKindFilter('all', this)">All ({{ stats.total }})</button>
+          <button class="tab-btn" data-filter="subdomain" onclick="setKindFilter('subdomain', this)">🌐 Subdomains ({{ stats.subdomains }})</button>
+          <button class="tab-btn" data-filter="live_host" onclick="setKindFilter('live_host', this)">⚡ Live Hosts ({{ stats.live_hosts }})</button>
+          <button class="tab-btn" data-filter="url" onclick="setKindFilter('url', this)">🔗 URLs ({{ stats.urls }})</button>
+          <button class="tab-btn" data-filter="port" onclick="setKindFilter('port', this)">🔌 Ports ({{ stats.ports }})</button>
+          <span style="border-left:1px solid rgba(255,255,255,0.1);margin:0 4px;height:18px;display:inline-block;align-self:center;"></span>
+          <button class="tab-btn" data-status="untested" onclick="setStatusFilter('untested', this)">○ Untested (<span id="count-untested-badge">{{ stats.untested }}</span>)</button>
+          <button class="tab-btn" data-status="tested" onclick="setStatusFilter('tested', this)">✓ Tested (<span id="count-tested-badge">{{ stats.tested }}</span>)</button>
+        </div>
+        <div class="grid-search-wrap">
+          <input type="text" id="grid-search" placeholder="Filter assets in real-time..." class="grid-search-input" oninput="handleSearch(this.value)">
+          <button id="search-clear-btn" class="grid-search-clear" onclick="clearSearch()">✕</button>
+        </div>
+      </div>
+
+      <!-- Viewport with Sticky Header -->
+      <div class="grid-viewport">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="col-idx">#</th>
+              <th class="col-val">ASSET VALUE</th>
+              <th class="col-kind">TYPE</th>
+              <th class="col-status" style="width:115px;">STATUS</th>
+              <th class="col-src">SOURCE MODULE</th>
+              <th class="col-act">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="grid-tbody">
+            <!-- Dynamically populated by JS Data Grid -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Footer with Pagination Controls -->
+      <div class="grid-footer">
+        <div id="grid-range-info">Showing 0–0 of 0 assets</div>
+        <div class="pager-controls">
+          <select id="per-page-select" class="per-page-select" onchange="changePerPage(this.value)">
+            <option value="50">50 / page</option>
+            <option value="100">100 / page</option>
+            <option value="250">250 / page</option>
+            <option value="1000">1000 / page</option>
+          </select>
+          <button class="pager-btn" id="prev-page-btn" onclick="prevPage()">« Prev</button>
+          <span class="pager-page-info" id="page-num-info">Page 1 / 1</span>
+          <button class="pager-btn" id="next-page-btn" onclick="nextPage()">Next »</button>
+      </div>
+    </div>
+  </div><!-- End target-grid-view -->
+
+  <!-- 2. INTERACTIVE ATTACK GRAPH VIEW -->
+  <div id="target-graph-view" style="display:none;">
+    <div class="panel-head" style="margin-bottom:10px;flex-wrap:wrap;gap:10px;">
+      <div>
+        <div class="eyebrow" style="color:var(--cyan);font-weight:700;">TOPOLOGY MAPPING</div>
+        <h3 style="margin:2px 0;">{{ t('graph_title') }}</h3>
+        <p style="font-size:12px;color:var(--text-dim);margin:0;">{{ t('graph_desc') }}</p>
+      </div>
+      <!-- Graph Controls -->
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn ghost" type="button" onclick="zoomGraph(1.3)" style="padding:5px 10px;font-size:11px;">{{ t('graph_zoom_in') }}</button>
+        <button class="btn ghost" type="button" onclick="zoomGraph(0.7)" style="padding:5px 10px;font-size:11px;">{{ t('graph_zoom_out') }}</button>
+        <button class="btn ghost" type="button" onclick="resetGraphView()" style="padding:5px 10px;font-size:11px;">{{ t('graph_reset_view') }}</button>
+      </div>
+    </div>
+
+    <!-- Graph Legend -->
+    <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px;padding:8px 12px;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;font-size:11px;flex-wrap:wrap;">
+      <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:var(--cyan);display:inline-block;"></span> Root Domain</span>
+      <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:#38bdf8;display:inline-block;"></span> Subdomain</span>
+      <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:#10b981;display:inline-block;"></span> Live Host</span>
+      <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:#a855f7;display:inline-block;"></span> Open Port</span>
+      <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:#f97316;display:inline-block;"></span> URL / Endpoint</span>
+    </div>
+
+    <!-- Graph Canvas Container -->
+    <div id="attack-graph-container" style="width:100%;min-height:520px;border:1px solid var(--line);border-radius:8px;position:relative;overflow:hidden;">
+      <!-- D3 SVG injected here -->
+    </div>
+
+    <!-- Selected Node Inspector Tray -->
+    <div id="graph-node-details" style="display:none;margin-top:12px;padding:12px;background:var(--panel-secondary);border:1px solid var(--line);border-radius:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <span class="badge" id="graph-selected-kind" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);margin-bottom:4px;display:inline-block;">NODE</span>
+          <div id="graph-selected-name" style="font-family:var(--font-mono);font-weight:700;font-size:14px;color:var(--text-bright);"></div>
+        </div>
+        <div style="font-size:12px;color:var(--muted);font-family:var(--font-mono);" id="graph-selected-status"></div>
+      </div>
+    </div>
+
+    <div style="font-size:11px;color:var(--muted);margin-top:8px;text-align:center;">
+      💡 {{ t('graph_tip') }}
+    </div>
+  </div><!-- End target-graph-view -->
+</div><!-- End right panel -->
+</div><!-- End two-col target-columns -->
+
+<!-- Recent Execution Log Panel -->
+<div class="panel" style="margin-top:20px;">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">{{ t('dash_audit_telemetry') if t('dash_audit_telemetry') != 'dash_audit_telemetry' else 'AUDIT & EXECUTION LOG' }}</div>
+      <h3>Recent Module Runs</h3>
+    </div>
+    <a class="text-link" href="/history" style="color:var(--cyan);font-size:11px;text-decoration:none;">Full history stream →</a>
+  </div>
+
+  {% if scans %}
+  <div class="run-table">
+    <div class="run-head" style="display:grid;grid-template-columns:2fr 1fr 1fr 1.5fr;padding:8px 12px;font-size:11px;color:var(--muted);font-family:var(--font-mono);border-bottom:1px solid var(--line);">
+      <span>MODULE / PHASE</span>
+      <span>STATUS</span>
+      <span>EXIT</span>
+      <span>STARTED</span>
+    </div>
+    {% for scan in scans %}
+    <div class="run-row" style="display:grid;grid-template-columns:2fr 1fr 1fr 1.5fr;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px;align-items:center;">
+      <div><b>{{ scan.module or scan.tool_name or 'Recon Engine' }}</b></div>
+      <div>
+        <span class="badge {{ 'good' if scan.status == 'completed' else 'running' }}">{{ scan.status|upper }}</span>
+      </div>
+      <div style="font-family:var(--font-mono);color:var(--text-dim);">{{ scan.exit_code if scan.exit_code is not none else '—' }}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);">{{ scan.created_at or '—' }}</span>
+        <button class="btn-chat-mini" style="margin-left:6px;" onclick="event.stopPropagation();openItemChat({id:'target_scan_{{ scan.id }}', type:'Module Execution', title:'{{ scan.tool or scan.module or 'Scan' }} on target', subtitle:'Status: {{ scan.status }}', data:{tool:'{{ scan.tool or scan.module or 'Scan' }}', status:'{{ scan.status }}', exit_code:'{{ scan.exit_code }}', command:{{ (scan.command or '')|tojson|safe }}}})">&#x1F4AC; Chat</button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-hint" style="padding:24px 0;text-align:center;color:var(--muted);font-size:12px;">No scan executions recorded for this target yet.</div>
+  {% endif %}
+</div>
+
+<!-- Scripts Section -->
+<script>
+(function() {
+  const RAW_ASSETS = {{ assets_json|safe }};
+  let currentFilter = 'all';
+  let currentStatus = 'all';
+  let searchQuery = '';
+  let currentPage = 1;
+  let perPage = 50;
+  let filteredAssets = [];
+
+  // Expose global helpers
+  window.copyText = function(val, btn) {
+    if (!val) return;
+    navigator.clipboard.writeText(val).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = '✓';
+      setTimeout(() => { btn.textContent = orig; }, 1200);
+    });
+  };
+
+  window.copyVisibleAssets = function() {
+    if (filteredAssets.length === 0) return;
+    const values = filteredAssets.map(a => a.value);
+    navigator.clipboard.writeText(values.join('\n')).then(() => {
+      const btn = document.getElementById('copy-visible-btn');
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = '✓ Copied ' + values.length + '!';
+        setTimeout(() => { btn.textContent = orig; }, 1600);
+      }
+    });
+  };
+
+  window.markVisibleTested = async function() {
+    if (filteredAssets.length === 0) return;
+    const btn = document.getElementById('mark-visible-tested-btn');
+    const orig = btn ? btn.textContent : '';
+    if (btn) btn.textContent = 'Saving...';
+    filteredAssets.forEach(a => { a.status = 'tested'; a.tested = true; });
+    renderGridRows(filteredAssets);
+    if (btn) {
+      btn.textContent = '✓ Saved!';
+      setTimeout(() => { btn.textContent = orig; }, 1400);
+    }
+  };
+
+  window.setKindFilter = function(kind, btn) {
+    currentFilter = kind;
+    currentPage = 1;
+    document.querySelectorAll('.grid-filter-tabs .tab-btn[data-filter]').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    applyGridFilters();
+  };
+
+  window.setStatusFilter = function(st, btn) {
+    currentStatus = st;
+    currentPage = 1;
+    document.querySelectorAll('.grid-filter-tabs .tab-btn[data-status]').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    applyGridFilters();
+  };
+
+  window.handleSearch = function(q) {
+    searchQuery = (q || '').toLowerCase().trim();
+    currentPage = 1;
+    applyGridFilters();
+  };
+
+  window.clearSearch = function() {
+    const input = document.getElementById('grid-search');
+    if (input) input.value = '';
+    searchQuery = '';
+    currentPage = 1;
+    applyGridFilters();
+  };
+
+  window.changePerPage = function(val) {
+    perPage = parseInt(val) || 50;
+    currentPage = 1;
+    applyGridFilters();
+  };
+
+  window.prevPage = function() {
+    if (currentPage > 1) {
+      currentPage--;
+      applyGridFilters();
+    }
+  };
+
+  window.nextPage = function() {
+    const totalPages = Math.max(1, Math.ceil(filteredAssets.length / perPage));
+    if (currentPage < totalPages) {
+      currentPage++;
+      applyGridFilters();
+    }
+  };
+
+  function applyGridFilters() {
+    filteredAssets = RAW_ASSETS.filter(a => {
+      if (currentFilter !== 'all' && a.kind !== currentFilter) return false;
+      const isTested = a.status === 'tested' || a.tested === true;
+      if (currentStatus === 'tested' && !isTested) return false;
+      if (currentStatus === 'untested' && isTested) return false;
+      if (searchQuery && !a.value.toLowerCase().includes(searchQuery)) return false;
+      return true;
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filteredAssets.length / perPage));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const startIdx = (currentPage - 1) * perPage;
+    const endIdx = Math.min(startIdx + perPage, filteredAssets.length);
+    const pageSlice = filteredAssets.slice(startIdx, endIdx);
+
+    renderGridRows(pageSlice, startIdx);
+
+    // Update pagination labels
+    const rangeInfo = document.getElementById('grid-range-info');
+    if (rangeInfo) {
+      rangeInfo.textContent = filteredAssets.length > 0
+        ? `Showing ${startIdx + 1}–${endIdx} of ${filteredAssets.length} assets`
+        : 'Showing 0–0 of 0 assets';
+    }
+
+    const pageNumInfo = document.getElementById('page-num-info');
+    if (pageNumInfo) pageNumInfo.textContent = `Page ${currentPage} / ${totalPages}`;
+
+    const prevBtn = document.getElementById('prev-page-btn');
+    const nextBtn = document.getElementById('next-page-btn');
+    if (prevBtn) prevBtn.disabled = (currentPage <= 1);
+    if (nextBtn) nextBtn.disabled = (currentPage >= totalPages);
+  }
+
+  function renderGridRows(items, offsetStart = 0) {
+    const tbody = document.getElementById('grid-tbody');
+    if (!tbody) return;
+
+    if (items.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="padding:30px;text-align:center;color:var(--text-dim);">No matching assets found.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = items.map((a, idx) => {
+      const isTested = a.status === 'tested' || a.tested === true;
+      const kindBadgeClass = a.kind === 'subdomain' ? 'badge cyan' : (a.kind === 'live_host' ? 'badge good' : (a.kind === 'port' ? 'badge' : 'badge running'));
+      const kindStyle = a.kind === 'port' ? 'background:rgba(168,85,247,0.15);color:var(--purple);border:1px solid var(--purple);' : '';
+      const href = a.kind === 'live_host' || a.kind === 'url' ? (a.value.startsWith('http') ? a.value : 'http://' + a.value) : '';
+
+      return `
+        <tr>
+          <td class="col-idx" style="font-family:var(--font-mono);color:var(--muted);">${offsetStart + idx + 1}</td>
+          <td class="col-val" style="font-family:var(--font-mono);font-weight:600;color:var(--text-bright);">
+            ${href ? `<a href="${href}" target="_blank" style="color:var(--cyan);text-decoration:none;">${escapeHtml(a.value)}</a>` : escapeHtml(a.value)}
+          </td>
+          <td class="col-kind">
+            <span class="${kindBadgeClass}" style="${kindStyle}">${escapeHtml(a.kind.toUpperCase())}</span>
+          </td>
+          <td class="col-status">
+            <button class="btn ghost" onclick="toggleTestedStatus(${a.id})" style="padding:2px 8px;font-size:10px;font-family:var(--font-mono);color:${isTested ? 'var(--mint)' : 'var(--muted)'};border-color:${isTested ? 'var(--mint-border)' : 'var(--line)'};">
+              ${isTested ? '✓ Tested' : '○ Untested'}
+            </button>
+          </td>
+          <td class="col-src" style="font-size:11px;color:var(--text-dim);font-family:var(--font-mono);">${escapeHtml(a.source || 'recon_pipeline')}</td>
+          <td class="col-act">
+            <button class="btn ghost" onclick="copyText('${escapeHtml(a.value)}', this)" style="padding:2px 8px;font-size:10px;">Copy</button>
+            <button class="btn-chat-mini" title="Open AI Chat for this asset" onclick="openItemChat({id:'asset_' + a.id, type:'Discovered Asset', title:a.value, subtitle:a.kind + ' · ' + a.source, data:{id:a.id, value:a.value, kind:a.kind, source:a.source, tested:a.tested?true:false}})">&#x1F4AC;</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  window.toggleTestedStatus = async function(assetId) {
+    const item = RAW_ASSETS.find(a => a.id === assetId);
+    if (!item) return;
+    item.tested = !item.tested;
+    item.status = item.tested ? 'tested' : 'untested';
+    applyGridFilters();
+  };
+
+  // Recon Mode Selection
+  window.selectReconMode = function(mode) {
+    const fastCard = document.getElementById('mode-card-fast');
+    const deepCard = document.getElementById('mode-card-deep');
+    const radioFast = document.getElementById('radio-fast');
+    const radioDeep = document.getElementById('radio-deep');
+    const modeInput = document.getElementById('selected-mode-input');
+    const btnLabel = document.getElementById('btn-label-text');
+    const deepStages = document.querySelectorAll('.deep-stage');
+    const eyebrow = document.getElementById('stages-eyebrow');
+
+    if (mode === 'deep') {
+      if (fastCard) fastCard.classList.remove('active');
+      if (deepCard) deepCard.classList.add('active');
+      if (radioDeep) radioDeep.checked = true;
+      if (modeInput) modeInput.value = 'deep';
+      if (btnLabel) btnLabel.textContent = "{{ t('target_launch_deep_btn') }}";
+      if (eyebrow) eyebrow.textContent = "{{ t('target_stages_deep') }}";
+      deepStages.forEach(el => el.style.display = 'flex');
+    } else {
+      if (deepCard) deepCard.classList.remove('active');
+      if (fastCard) fastCard.classList.add('active');
+      if (radioFast) radioFast.checked = true;
+      if (modeInput) modeInput.value = 'fast';
+      if (btnLabel) btnLabel.textContent = "{{ t('target_launch_fast_btn') }}";
+      if (eyebrow) eyebrow.textContent = "{{ t('target_stages_fast') }}";
+      deepStages.forEach(el => el.style.display = 'none');
+    }
+  };
+
+  // Subdomain Takeover Auditor
+  window.runTakeoverCheck = async function(targetId) {
+    const btn = document.getElementById('btn-takeover-check');
+    const btnText = document.getElementById('takeover-btn-text');
+    const resBox = document.getElementById('takeover-result-box');
+    if (!btn || !btnText || !resBox) return;
+
+    btn.disabled = true;
+    btnText.textContent = "{{ t('takeover_checking') }}";
+    resBox.style.display = 'none';
+
+    try {
+      const resp = await fetch(`/targets/${targetId}/takeover-check`, { method: 'POST' });
+      const data = await resp.json();
+      resBox.style.display = 'block';
+
+      if (data.findings && data.findings.length > 0) {
+        resBox.innerHTML = `
+          <div style="background:var(--red-bg);border:1.5px solid var(--red-border);border-radius:8px;padding:12px;margin-bottom:10px;">
+            <div style="font-weight:700;color:var(--red);margin-bottom:6px;display:flex;align-items:center;gap:6px;">
+              <span>⚠️</span>
+              <span>{{ t('takeover_vuln_badge') }} (${data.findings.length})</span>
+            </div>
+            <div style="font-size:12px;color:var(--text);margin-bottom:8px;">
+              Audited ${data.total_checked} subdomains. Found vulnerable dangling CNAME records:
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${data.findings.map(f => `
+                <div style="background:var(--panel);border:1px solid var(--red-border);padding:8px 10px;border-radius:6px;font-size:11px;">
+                  <div style="font-family:var(--font-mono);font-weight:700;color:var(--cyan);">${escapeHtml(f.subdomain)}</div>
+                  <div style="color:var(--muted);margin-top:2px;">Provider: <b style="color:var(--orange);">${escapeHtml(f.provider)}</b> (${escapeHtml(f.severity)})</div>
+                  <div style="color:var(--text-dim);font-family:var(--font-mono);font-size:10px;margin-top:2px;">CNAME: ${escapeHtml(f.cname)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        resBox.innerHTML = `
+          <div style="background:var(--mint-bg);border:1.5px solid var(--mint-border);border-radius:8px;padding:12px;color:var(--cyan);">
+            <div style="font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
+              <span>✓</span>
+              <span>{{ t('takeover_safe_title') }}</span>
+            </div>
+            <div style="font-size:12px;line-height:1.4;">
+              ${data.message || "{{ t('takeover_safe_body') }}"}
+            </div>
+          </div>
+        `;
+      }
+    } catch (err) {
+      resBox.style.display = 'block';
+      resBox.innerHTML = `<div style="color:var(--red);font-size:12px;">Failed to complete takeover audit: ${err.message}</div>`;
+    } finally {
+      btn.disabled = false;
+      btnText.textContent = "{{ t('takeover_btn_check') }}";
+    }
+  };
+
+  // Switch between Grid and Graph Views
+  window.switchTargetView = function(view) {
+    const btnGrid = document.getElementById('btn-view-grid');
+    const btnGraph = document.getElementById('btn-view-graph');
+    const gridView = document.getElementById('target-grid-view');
+    const graphView = document.getElementById('target-graph-view');
+
+    if (view === 'graph') {
+      if (btnGrid) btnGrid.classList.remove('active');
+      if (btnGraph) btnGraph.classList.add('active');
+      if (gridView) gridView.style.display = 'none';
+      if (graphView) graphView.style.display = 'block';
+      initAttackGraph();
+    } else {
+      if (btnGraph) btnGraph.classList.remove('active');
+      if (btnGrid) btnGrid.classList.add('active');
+      if (graphView) graphView.style.display = 'none';
+      if (gridView) gridView.style.display = 'block';
+    }
+  };
+
+  // Interactive D3 Attack Graph
+  let graphInitialized = false;
+  let graphSimulation = null;
+  let graphSvg = null;
+  let graphG = null;
+  let graphZoom = null;
+
+  function initAttackGraph() {
+    if (graphInitialized) return;
+    graphInitialized = true;
+
+    const container = document.getElementById('attack-graph-container');
+    if (!container || typeof d3 === 'undefined') return;
+    const width = container.clientWidth || 700;
+    const height = 520;
+
+    const targetDomain = "{{ target.domain }}";
+    const nodes = [
+      { id: 'root', name: targetDomain, kind: 'root', radius: 18 }
+    ];
+    const links = [];
+
+    const renderAssets = Array.isArray(RAW_ASSETS) ? RAW_ASSETS.slice(0, 150) : [];
+
+    renderAssets.forEach(a => {
+      const nodeId = 'asset_' + a.id;
+      let rad = 8;
+      if (a.kind === 'subdomain') rad = 12;
+      else if (a.kind === 'live_host') rad = 10;
+      else if (a.kind === 'port') rad = 7;
+
+      nodes.push({
+        id: nodeId,
+        name: a.value,
+        kind: a.kind,
+        status: a.status || (a.tested ? 'tested' : 'untested'),
+        radius: rad
+      });
+
+      if (a.kind === 'subdomain') {
+        links.push({ source: 'root', target: nodeId });
+      } else {
+        let parentId = 'root';
+        for (const parent of renderAssets) {
+          if (parent.kind === 'subdomain' && a.value.includes(parent.value) && parent.value !== a.value) {
+            parentId = 'asset_' + parent.id;
+            break;
+          }
+        }
+        links.push({ source: parentId, target: nodeId });
+      }
+    });
+
+    const colorMap = {
+      'root': 'var(--cyan)',
+      'subdomain': '#38bdf8',
+      'live_host': '#10b981',
+      'port': '#a855f7',
+      'url': '#f97316'
+    };
+
+    const svg = d3.select('#attack-graph-container')
+      .append('svg')
+      .attr('width', '100%')
+      .attr('height', height)
+      .attr('viewBox', [0, 0, width, height])
+      .style('background', 'var(--panel)')
+      .style('border-radius', '8px');
+
+    graphSvg = svg;
+    const g = svg.append('g');
+    graphG = g;
+
+    const zoom = d3.zoom()
+      .scaleExtent([0.2, 5])
+      .on('zoom', (event) => {
+        g.attr('transform', event.transform);
+      });
+
+    graphZoom = zoom;
+    svg.call(zoom);
+
+    const simulation = d3.forceSimulation(nodes)
+      .force('link', d3.forceLink(links).id(d => d.id).distance(60))
+      .force('charge', d3.forceManyBody().strength(-110))
+      .force('center', d3.forceCenter(width / 2, height / 2))
+      .force('collision', d3.forceCollide().radius(d => d.radius + 5));
+
+    graphSimulation = simulation;
+
+    const link = g.append('g')
+      .attr('stroke', 'rgba(255, 255, 255, 0.15)')
+      .attr('stroke-width', 1.2)
+      .selectAll('line')
+      .data(links)
+      .join('line');
+
+    const node = g.append('g')
+      .selectAll('g')
+      .data(nodes)
+      .join('g')
+      .style('cursor', 'pointer')
+      .call(d3.drag()
+        .on('start', (event, d) => {
+          if (!event.active) simulation.alphaTarget(0.3).restart();
+          d.fx = d.x;
+          d.fy = d.y;
+        })
+        .on('drag', (event, d) => {
+          d.fx = event.x;
+          d.fy = event.y;
+        })
+        .on('end', (event, d) => {
+          if (!event.active) simulation.alphaTarget(0);
+          d.fx = null;
+          d.fy = null;
+        }));
+
+    node.append('circle')
+      .attr('r', d => d.radius)
+      .attr('fill', d => colorMap[d.kind] || 'var(--cyan)')
+      .attr('stroke', 'var(--panel)')
+      .attr('stroke-width', 1.5)
+      .style('filter', 'drop-shadow(0 0 6px rgba(0,0,0,0.5))');
+
+    node.append('text')
+      .text(d => d.kind === 'root' ? d.name : (d.name.length > 20 ? d.name.substring(0, 18) + '...' : d.name))
+      .attr('x', d => d.radius + 4)
+      .attr('y', 4)
+      .attr('font-size', d => d.kind === 'root' ? '12px' : '10px')
+      .attr('font-family', 'var(--font-mono)')
+      .attr('fill', 'var(--text-bright)')
+      .style('pointer-events', 'none');
+
+    node.on('click', (event, d) => {
+      const tooltip = document.getElementById('graph-node-details');
+      if (tooltip) {
+        tooltip.style.display = 'block';
+        const nameEl = document.getElementById('graph-selected-name');
+        const kindEl = document.getElementById('graph-selected-kind');
+        const statEl = document.getElementById('graph-selected-status');
+        if (nameEl) nameEl.textContent = d.name;
+        if (kindEl) kindEl.textContent = d.kind.toUpperCase();
+        if (statEl) statEl.textContent = d.status || '—';
+      }
+    });
+
+    simulation.on('tick', () => {
+      link
+        .attr('x1', d => d.source.x)
+        .attr('y1', d => d.source.y)
+        .attr('x2', d => d.target.x)
+        .attr('y2', d => d.target.y);
+
+      node
+        .attr('transform', d => `translate(${d.x},${d.y})`);
+    });
+  }
+
+  window.zoomGraph = function(factor) {
+    if (graphSvg && graphZoom && typeof d3 !== 'undefined') {
+      graphSvg.transition().duration(300).call(graphZoom.scaleBy, factor);
+    }
+  };
+
+  window.resetGraphView = function() {
+    if (graphSvg && graphZoom && typeof d3 !== 'undefined') {
+      graphSvg.transition().duration(400).call(graphZoom.transform, d3.zoomIdentity);
+    }
+  };
+
+  // Background Scan Status Polling
+  let isScanning = {{ 'true' if scan_active else 'false' }};
+  const progressBox = document.getElementById('scan-progress-box');
+  const scanForm = document.getElementById('scan-form');
+  const modePicker = document.getElementById('mode-picker-wrap');
+  const phaseEl = document.getElementById('scan-phase-text');
+  const barEl = document.getElementById('scan-progress-bar');
+  const pctEl = document.getElementById('scan-pct-text');
+  const liveCountEl = document.getElementById('scan-assets-live');
+
+  function updateStatus() {
+    if (!isScanning) return;
+    fetch('/targets/{{ target.id }}/scan-status')
+      .then(r => r.json())
+      .then(data => {
+        if (!data || !data.running) {
+          isScanning = false;
+          if (progressBox) progressBox.style.display = 'none';
+          if (scanForm) scanForm.style.display = 'block';
+          if (modePicker) modePicker.style.display = 'grid';
+          window.location.reload();
+          return;
+        }
+
+        if (phaseEl && data.phase) phaseEl.textContent = data.phase;
+        if (barEl && data.percent !== undefined) barEl.style.width = data.percent + '%';
+        if (pctEl && data.percent !== undefined) pctEl.textContent = data.percent + '%';
+        if (liveCountEl && data.assets_count !== undefined) liveCountEl.textContent = 'Live assets: ' + data.assets_count;
+
+        if (data.stages) {
+          for (let s = 1; s <= 4; s++) {
+            const card = document.getElementById('stage-card-' + s);
+            const icon = document.getElementById('stage-icon-' + s);
+            if (!card || !icon) continue;
+            const st = data.stages[s];
+            if (st === 'completed') {
+              card.className = 'stage-card completed';
+              icon.innerHTML = '<span style="color:var(--cyan);">✓</span>';
+            } else if (st === 'running') {
+              card.className = 'stage-card running';
+              icon.innerHTML = '<span class="spinner" style="color:var(--cyan);">⌁</span>';
+            } else {
+              card.className = 'stage-card';
+              icon.innerHTML = '<span style="color:var(--muted);">⚪</span>';
+            }
+          }
+        }
+
+        setTimeout(updateStatus, 2500);
+      })
+      .catch(() => { setTimeout(updateStatus, 3500); });
+  }
+
+  if (isScanning) updateStatus();
+
+  if (scanForm) {
+    scanForm.addEventListener('submit', function() {
+      isScanning = true;
+      if (progressBox) progressBox.style.display = 'block';
+      scanForm.style.display = 'none';
+      if (modePicker) modePicker.style.display = 'none';
+      if (phaseEl) phaseEl.textContent = 'Launching background reconnaissance...';
+      if (barEl) barEl.style.width = '5%';
+      if (pctEl) pctEl.textContent = '5%';
+      setTimeout(updateStatus, 1500);
+    });
+  }
+
+  // Initial Grid Render
+  applyGridFilters();
+})();
+</script>
+{% endblock %}

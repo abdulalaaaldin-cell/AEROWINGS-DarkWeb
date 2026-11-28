@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="{{ active_lang or 'en' }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}" data-theme="{{ active_theme or 'default' }}" data-lang="{{ active_lang or 'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t('brand_title') }} · {{ t('brand_sub') }}{% endblock %}</title>
+  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='img/logo.ico') }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='img/logo.ico') }}">
+  <script>
+    /* Immediate theme & lang loader (prevents flash of unstyled theme/direction) */
+    (function() {
+      try {
+        var matchTheme = document.cookie.match(new RegExp('(?:^|; )reconforge_theme=([^;]*)'));
+        var theme = (matchTheme ? decodeURIComponent(matchTheme[1]) : null) || localStorage.getItem('reconforge_theme');
+        if (theme && ['default', 'telegram', 'crimson', 'cyberpunk'].indexOf(theme) !== -1) {
+          document.documentElement.setAttribute('data-theme', theme);
+        }
+        var matchLang = document.cookie.match(new RegExp('(?:^|; )reconforge_lang=([^;]*)'));
+        var lang = (matchLang ? decodeURIComponent(matchLang[1]) : null) || localStorage.getItem('reconforge_lang');
+        if (lang && ['en', 'ar'].indexOf(lang) !== -1) {
+          document.documentElement.setAttribute('data-lang', lang);
+          document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+          document.documentElement.setAttribute('lang', lang);
+        }
+      } catch(e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='chat.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <a class="brand" href="/darkweb" onclick="if (location.pathname === '/darkweb') { event.preventDefault(); location.reload(); }">
+        <img src="/static/img/logo_{{ active_theme or 'default' }}.png" id="mainBrandLogo" class="brand-logo-img" alt="AeroWings" onerror="this.src='/static/img/logo.png'">
+        <span>
+          AERO<span class="brand-light">WINGS</span>
+          <small>{{ t('brand_sub') }}</small>
+        </span>
+      </a>
+
+      <a class="nav {% if '/darkweb' in request.path %}active{% endif %}" href="http://127.0.0.1:{{ darkweb_port }}/darkweb" title="{{ t('nav_darkweb') }}">
+        <svg class="nav-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"></path>
+          <path d="M12 6a6 6 0 1 0 6 6 6 6 0 0 0-6-6zm0 10a4 4 0 1 1 4-4 4 4 0 0 1-4 4z"></path>
+        </svg>
+        <span class="nav-text">{{ t('nav_darkweb') }}</span>
+        <span class="badge" style="background:var(--red-bg);color:var(--red);font-size:9px;padding:1px 5px;margin-inline-start:auto;border-radius:3px;font-weight:700;">INTEL</span>
+      </a>
+
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <span class="crumb">AEROWINGS / </span>
+          <span class="crumb-current">{% block crumb %}{{ t('overview') }}{% endblock %}</span>
+        </div>
+
+      </header>
+
+      <section class="content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+          <div class="flash-wrap">
+            {% for category, message in messages %}
+            <div class="flash {{ category }}">
+              <span>{{ message }}</span>
+              <button onclick="this.parentElement.remove()" style="background:none;border:none;color:inherit;cursor:pointer;font-size:14px;">✕</button>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+
+        <footer>
+          <div>{{ t('footer_title') }}</div>
+          <div>{{ t('footer_sub') }}</div>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // Real-time parallel cross-tab & cross-port synchronization
+    const themeChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('reconforge_theme_sync') : null;
+    const langChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('reconforge_lang_sync') : null;
+
+    if (themeChannel) {
+      themeChannel.onmessage = function(ev) {
+        if (ev.data && ev.data.theme) {
+          applyThemeDom(ev.data.theme);
+        }
+      };
+    }
+
+    if (langChannel) {
+      langChannel.onmessage = function(ev) {
+        if (ev.data && ev.data.lang) {
+          window.location.reload();
+        }
+      };
+    }
+
+    function applyThemeDom(themeName) {
+      if (!['default', 'telegram', 'crimson', 'cyberpunk'].includes(themeName)) themeName = 'default';
+      document.documentElement.setAttribute('data-theme', themeName);
+      
+      // Update dynamic brand and avatar logos to match theme variant
+      var mainLogo = document.getElementById('mainBrandLogo');
+      if (mainLogo) {
+        mainLogo.src = '/static/img/logo_' + themeName + '.png';
+      }
+      var avatarLogo = document.getElementById('topbarAvatarLogo');
+      if (avatarLogo) {
+        avatarLogo.src = '/static/img/logo_' + themeName + '.png';
+      }
+
+      // Update active cards on settings page if present
+      document.querySelectorAll('.theme-card-option').forEach(card => {
+        const isCurrent = (card.getAttribute('data-theme-val') === themeName);
+        card.classList.toggle('active-theme', isCurrent);
+        const btn = card.querySelector('.btn-apply-theme');
+        if (btn) {
+          btn.classList.toggle('primary', isCurrent);
+          btn.classList.toggle('ghost', !isCurrent);
+          const activeTxt = (typeof _t === 'function') ? ('✓ ' + _t('theme_active_badge', 'Active Theme')) : '✓ Active Theme';
+          const applyTxt = (typeof _t === 'function') ? _t('btn_apply_theme', 'Apply Theme') : 'Apply Theme';
+          btn.textContent = isCurrent ? activeTxt : applyTxt;
+        }
+      });
+    }
+
+    function setAppTheme(themeName) {
+      if (!['default', 'telegram', 'crimson', 'cyberpunk'].includes(themeName)) themeName = 'default';
+      
+      // 1. Instant local DOM update (0ms latency, zero delay)
+      applyThemeDom(themeName);
+
+      // 2. LocalStorage persistence
+      try { localStorage.setItem('reconforge_theme', themeName); } catch(e) {}
+
+      // 3. Cookie across all ports on 127.0.0.1 (path=/)
+      document.cookie = "reconforge_theme=" + encodeURIComponent(themeName) + "; path=/; max-age=31536000; SameSite=Lax";
+
+      // 4. Real-time broadcast to all open tabs and ports
+      if (themeChannel) {
+        try { themeChannel.postMessage({ theme: themeName }); } catch(e) {}
+      }
+
+      // 5. Backend persistence so Flask directly renders it on every future request
+      fetch('/api/set-theme', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme: themeName })
+      }).catch(function() {
+        fetch('/darkweb/api/set-theme', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ theme: themeName })
+        }).catch(function() {});
+      });
+    }
+
+    function setAppLang(langName) {
+      if (!['en', 'ar'].includes(langName)) langName = 'ar';
+
+      // 1. LocalStorage
+      try { localStorage.setItem('reconforge_lang', langName); } catch(e) {}
+
+      // 2. Cookie
+      document.cookie = "reconforge_lang=" + encodeURIComponent(langName) + "; path=/; max-age=31536000; SameSite=Lax";
+
+      // 3. Broadcast to all open tabs
+      if (langChannel) {
+        try { langChannel.postMessage({ lang: langName }); } catch(e) {}
+      }
+
+      // 4. Backend persistence
+      fetch('/api/set-lang', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang: langName })
+      }).then(function() {
+        window.location.reload();
+      }).catch(function() {
+        fetch('/darkweb/api/set-lang', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lang: langName })
+        }).then(function() {
+          window.location.reload();
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      var currentTheme = document.documentElement.getAttribute('data-theme') || 'default';
+      applyThemeDom(currentTheme);
+    });
+  </script>
+  <script src="{{ url_for('static', filename='chat.js') }}"></script>
+</body>
+</html>

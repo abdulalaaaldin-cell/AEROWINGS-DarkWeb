@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('recon_title') }} · AeroWings{% endblock %}
+{% block crumb %}{{ t('nav_recon')|upper }}{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow" style="color:var(--cyan);font-weight:700;">{{ t('recon_eyebrow') }}</div>
+    <h1 style="display:flex;align-items:center;gap:12px;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
+      <span>{{ t('recon_title') }}</span>
+    </h1>
+    <p>{{ t('recon_desc') }}</p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:650px;margin:20px auto;padding:28px;">
+  <div style="text-align:center;margin-bottom:20px;">
+    <div style="width:52px;height:52px;border-radius:12px;background:var(--mint-bg);border:1px solid var(--mint-border);display:grid;place-items:center;margin:0 auto 14px auto;">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
+    </div>
+    <h2 style="font-size:18px;margin-bottom:6px;">{{ t('recon_no_targets_title') }}</h2>
+    <p style="color:var(--text-dim);font-size:13px;margin:0;">{{ t('recon_no_targets_sub') }}</p>
+  </div>
+
+  <form method="post" action="/recon/scan">
+    <div style="margin-bottom:16px;">
+      <label style="display:block;font-size:12px;font-weight:600;color:var(--text-bright);margin-bottom:6px;">{{ t('recon_target_domain_lbl') }}</label>
+      <input type="text" name="domain" required placeholder="e.g. example.com" style="width:100%;background:var(--panel-secondary);border:1px solid var(--border);border-radius:6px;padding:10px 14px;color:var(--text-bright);font-family:var(--mono);font-size:14px;">
+    </div>
+
+    <div style="margin-bottom:18px;">
+      <label style="display:block;font-size:12px;font-weight:600;color:var(--text-bright);margin-bottom:6px;">{{ t('recon_profile') }}</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <label style="display:flex;align-items:flex-start;gap:8px;padding:10px;background:var(--mint-bg);border:1px solid var(--mint-border);border-radius:6px;cursor:pointer;">
+          <input type="radio" name="mode" value="fast" checked style="margin-top:3px;accent-color:var(--cyan);">
+          <div>
+            <b style="color:var(--cyan);font-size:12px;">{{ t('recon_fast') }}</b>
+            <div style="color:var(--text-dim);font-size:11px;">{{ t('recon_fast_sub') }}</div>
+          </div>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:8px;padding:10px;background:var(--panel-secondary);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+          <input type="radio" name="mode" value="deep" style="margin-top:3px;accent-color:var(--cyan);">
+          <div>
+            <b style="color:var(--text-bright);font-size:12px;">{{ t('recon_deep') }}</b>
+            <div style="color:var(--text-dim);font-size:11px;">{{ t('recon_deep_sub') }}</div>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div style="margin-bottom:18px;">
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:12px;color:var(--text-dim);">
+        <input type="checkbox" name="authorized" value="yes" required style="margin-top:3px;accent-color:var(--cyan);">
+        <span>{{ t('recon_auth_confirm') }}</span>
+      </label>
+    </div>
+
+    <button type="submit" class="btn primary" style="width:100%;padding:12px;font-size:13px;font-weight:700;">
+      {{ t('recon_launch_btn') }}
+    </button>
+  </form>
+</div>
+{% endblock %}

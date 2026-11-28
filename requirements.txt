@@ -1,0 +1,7 @@
+Flask>=3.0,<4.0
+dirsearch>=0.5.0
+requests>=2.28.0
+jsbeautifier>=2.0.0
+google-genai>=3.6.0
+pydantic>=2.10.0
+mcp>=2.0.0

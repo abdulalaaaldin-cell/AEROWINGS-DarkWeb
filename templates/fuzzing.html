@@ -1,0 +1,513 @@
+{% extends 'base.html' %}
+{% block title %}Fuzzing Lab · AeroWings{% endblock %}
+{% block crumb %}FUZZING LAB{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">CONTROLLED WEB CONTENT DISCOVERY</div>
+    <h1>Fuzzing <em>Lab.</em></h1>
+    <p>Targeted directory and parameter discovery using high-speed engines (FFUF, Gobuster, Dirsearch, Wfuzz).</p>
+  </div>
+  <div class="top-scan-pill">
+    <span class="pulse"></span>
+    <span>MANUAL SCOPE TARGETING</span>
+  </div>
+</div>
+
+<div class="fuzz-layout">
+  <!-- Fuzzing Run Form -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">CONFIGURE RUN</div>
+        <h3>Directory & Endpoint Fuzzing</h3>
+      </div>
+      <span class="tag good">ACTIVE ENGINES</span>
+    </div>
+
+    <form method="post" action="/fuzzing/run" class="tool-form">
+      <label>Target Domain in Scope</label>
+      <select name="target_id" id="target-select" onchange="onTargetChanged(this.value)" required>
+        {% for t in targets %}
+        <option value="{{ t.id }}" data-domain="{{ t.domain }}">{{ t.domain }} · ({{ t.project_name }})</option>
+        {% endfor %}
+      </select>
+
+      <div style="margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <label style="margin-bottom:0;">Target Host / Subdomain Quick Selector</label>
+          <span style="font-size:11px;color:var(--text-dim);" id="subdomain-count-label">0 subdomains found</span>
+        </div>
+        <select id="subdomain-quick-picker" onchange="onSubdomainPicked(this.value)" style="width:100%;margin-bottom:12px;">
+          <option value="">-- Select Target Host or Subdomain --</option>
+        </select>
+      </div>
+
+      <label for="fuzz-url-input" style="display:block;margin-bottom:8px;font-weight:600;">Target URL to Fuzz (Root or Any Subdomain)</label>
+      <input name="url" id="fuzz-url-input" placeholder="https://subdomain.example.com" required style="width:100%;padding:10px 14px;margin-bottom:10px;">
+      <div style="font-size:11px;color:var(--text-dim);margin-top:8px;margin-bottom:20px;line-height:1.5;">
+        Enter any authorized host or subdomain (e.g. <code style="color:var(--cyan);">https://team.wolt.com</code> or <code style="color:var(--cyan);">https://api.wolt.com</code>).
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div>
+          <label>Fuzzing Engine</label>
+          <select name="tool">
+            <option value="ffuf">FFUF (High Speed Go Engine)</option>
+            <option value="gobuster">Gobuster (Directory Mode)</option>
+            <option value="dirsearch">Dirsearch (Python Engine)</option>
+            <option value="wfuzz">Wfuzz (Modular Web Fuzzer)</option>
+          </select>
+        </div>
+        <div>
+          <label>Wordlist Preset</label>
+          <select name="wordlist" id="wordlist" onchange="document.getElementById('custom-field').style.display = this.value==='custom' ? 'block' : 'none'">
+            <option value="common">SecLists Common (4,752 Paths · Fast)</option>
+            <option value="big">SecLists Big (20,481 Paths · Standard)</option>
+            <option value="medium">SecLists Directory 2.3 Medium (220,560 Paths · Deep)</option>
+            <option value="api">SecLists API Endpoints (295 REST/GraphQL Endpoints)</option>
+            <option value="params">Burp Parameter Names (6,453 Parameters)</option>
+            <option value="custom">Custom Local File Path...</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="custom-field" style="display:none;margin-top:12px;">
+        <label>Absolute Wordlist File Path</label>
+        <input name="custom_wordlist" placeholder="C:\SecLists\Discovery\Web-Content\common.txt or /usr/share/wordlists/dirb/common.txt">
+      </div>
+
+      <div style="margin-top:16px;background:#081018;border:1px solid #1a2a3a;border-radius:6px;padding:12px 14px;">
+        <label style="display:flex;align-items:center;gap:12px;cursor:pointer;font-size:12px;color:var(--text-bright);margin:0;">
+          <input type="checkbox" name="authorized" value="yes" required style="width:17px;height:17px;accent-color:var(--cyan);cursor:pointer;flex-shrink:0;">
+          <span><b>Authorized Scope Confirmation</b> <span style="color:var(--text-dim);">(this target belongs to my legally authorized engagement scope)</span></span>
+        </label>
+      </div>
+
+      <button class="btn primary full" type="submit" {% if not targets %}disabled{% endif %} style="margin-top:16px;font-weight:700;">
+        ▶ Start Fuzzing Run
+      </button>
+    </form>
+  </div>
+
+  <!-- Runbook & Guidance -->
+  <div class="panel">
+    <div class="eyebrow">RUNBOOK & BEST PRACTICES</div>
+    <h3>Fuzzing Guidelines</h3>
+
+    <div class="stage-card" style="margin-top:12px;">
+      <div class="stage-card-num">01</div>
+      <div class="stage-card-info">
+        <b>Rate & Impact Control</b>
+        <small>Engines are pre-configured with safe request rates to avoid DoS or WAF bans.</small>
+      </div>
+    </div>
+
+    <div class="stage-card" style="margin-top:8px;">
+      <div class="stage-card-num">02</div>
+      <div class="stage-card-info">
+        <b>Scope Strictness</b>
+        <small>URLs must match the chosen root domain. Third-party URLs will be rejected.</small>
+      </div>
+    </div>
+
+    <div class="stage-card" style="margin-top:8px;">
+      <div class="stage-card-num">03</div>
+      <div class="stage-card-info">
+        <b>Current Focus & Full History</b>
+        <small>This tab focuses exclusively on your current active scan. All past domain runs remain archived in History.</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Active Fuzzing Session (Only Current Execution Displayed) -->
+<div class="panel history-panel" style="margin-top:24px;">
+  <div class="panel-head" style="align-items:center;flex-wrap:wrap;gap:12px;">
+    <div>
+      <div class="eyebrow">CURRENT EXECUTION RESULTS</div>
+      <h3>
+        {% if current_run %}
+        Active Session: <span style="color:var(--cyan);">{{ current_run.domain }}</span> <span style="font-size:13px;color:var(--text-dim);font-weight:400;">(Run #{{ current_run.id }})</span>
+        {% else %}
+        Active Fuzzing Session
+        {% endif %}
+      </h3>
+    </div>
+
+    <!-- Session Switcher & History Link -->
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      {% if runs_summary %}
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:11px;color:var(--text-dim);white-space:nowrap;">Switch Run:</span>
+        <select onchange="if(this.value) window.location.href='/fuzzing?run_id='+this.value;" style="padding:6px 10px;font-size:11px;max-width:280px;background:#09131d;border:1px solid #1a2a3a;border-radius:5px;color:#f1f5f9;">
+          {% for s in runs_summary %}
+          <option value="{{ s.id }}" {% if current_run and current_run.id == s.id %}selected{% endif %}>
+            #{{ s.id }} · {{ s.domain }} ({{ s.status }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <a href="/history#fuzz-history" class="btn ghost" style="padding:6px 12px;font-size:11px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;" title="Browse all historical domain runs in History">
+        <span>📜 All History Archive ({{ runs_summary|length }})</span>
+        <span>↗</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if current_run %}
+  <div class="fuzz-run-card" id="fuzz-run-{{ current_run.id }}" style="background:#070d14;border:1px solid #142233;border-radius:8px;padding:16px;box-shadow:0 4px 12px rgba(0,0,0,0.3);margin-top:12px;">
+    
+    <!-- Run Summary Header -->
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--text-bright);display:flex;align-items:center;gap:8px;">
+            <span>{{ current_run.domain }}</span>
+            <span style="font-family:var(--mono, monospace);font-size:11px;color:var(--cyan);background:rgba(0,210,255,0.08);padding:2px 8px;border-radius:4px;border:1px solid rgba(0,210,255,0.25);">{{ current_run.url }}</span>
+          </div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">
+            Engine: <b style="color:#cbd5e1;">{{ current_run.tool }}</b> · Wordlist: <b style="color:#cbd5e1;">{{ current_run.wordlist }}</b> · Started: {{ current_run.started_at }}
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;">
+        {% if current_run.status == 'completed' %}
+        <span class="tag good" style="font-weight:700;">✓ Completed</span>
+        {% elif current_run.status == 'running' %}
+        <span class="tag warn" style="display:inline-flex;align-items:center;gap:6px;font-weight:700;">
+          <span class="pulse" style="width:8px;height:8px;background:#ffaa00;border-radius:50%;display:inline-block;"></span> Running...
+        </span>
+        {% elif current_run.status == 'interrupted' %}
+        <span class="tag warn">Interrupted</span>
+        {% else %}
+        <span class="tag error">Failed (Code {{ current_run.exit_code }})</span>
+        {% endif %}
+
+        <span class="badge" style="background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.35);color:#00ff88;font-weight:700;font-size:11px;padding:4px 10px;border-radius:5px;">
+          <span class="finding-count-val">{{ current_run.findings_count }}</span> Findings
+        </span>
+      </div>
+    </div>
+
+    <!-- Structured Findings View (Clean & Obvious like Recon) -->
+    <div class="fuzz-results-panel" style="margin-top:14px;">
+      <div class="fuzz-results-toolbar">
+        <div class="fuzz-filter-tabs" data-run-id="{{ current_run.id }}">
+          <button class="fuzz-tab-btn active" data-filter="all" onclick="filterFuzzTab({{ current_run.id }}, 'all', this)">All (<span class="tab-all-count">{{ current_run.findings_count }}</span>)</button>
+          <button class="fuzz-tab-btn" data-filter="200" onclick="filterFuzzTab({{ current_run.id }}, '200', this)">200 OK (<span class="tab-200-count">0</span>)</button>
+          <button class="fuzz-tab-btn" data-filter="30x" onclick="filterFuzzTab({{ current_run.id }}, '30x', this)">30x Redirect (<span class="tab-30x-count">0</span>)</button>
+          <button class="fuzz-tab-btn" data-filter="40x" onclick="filterFuzzTab({{ current_run.id }}, '40x', this)">40x Forbidden (<span class="tab-40x-count">0</span>)</button>
+          <button class="fuzz-tab-btn" data-filter="other" onclick="filterFuzzTab({{ current_run.id }}, 'other', this)">Other (<span class="tab-other-count">0</span>)</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input type="text" class="fuzz-search-input" placeholder="Filter paths in real-time..." oninput="onFuzzSearch({{ current_run.id }}, this.value)">
+          <button class="btn ghost" style="padding:4px 9px;font-size:11px;" onclick="copyVisibleFindings({{ current_run.id }})">📋 Copy Visible</button>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 14px;background:#060d15;border-bottom:1px solid #142233;font-size:11px;color:var(--text-dim);">
+        <span>Showing top <b style="color:#00ff88;">{{ [current_run.findings|length, 150]|min }}</b> of <b>{{ current_run.findings|length }}</b> discovered paths</span>
+        {% if current_run.findings|length > 150 %}
+        <span style="color:var(--cyan);font-family:var(--mono, monospace);">Tip: Use the real-time search or filter tabs to narrow findings</span>
+        {% endif %}
+      </div>
+
+      <div style="max-height:380px;overflow-y:auto;">
+        <table class="fuzz-table" id="fuzz-table-{{ current_run.id }}">
+          <thead>
+            <tr>
+              <th style="width:45px;">#</th>
+              <th>FOUND PATH / URL</th>
+              <th style="width:110px;">HTTP STATUS</th>
+              <th style="width:90px;">SIZE</th>
+              <th style="width:80px;">WORDS</th>
+              <th style="width:130px;text-align:right;">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if current_run.findings %}
+              {% for f in current_run.findings[:150] %}
+              <tr class="fuzz-row" data-path="{{ f.path }}" data-status="{{ f.status }}" data-url="{{ f.url }}">
+                <td style="color:var(--text-dim);font-family:var(--mono, monospace);font-size:11px;">{{ loop.index }}</td>
+                <td>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <a href="{{ f.url }}" target="_blank" rel="noopener" style="color:#00ff88;font-family:var(--mono, monospace);font-size:12px;font-weight:600;text-decoration:none;">
+                      {{ f.path }}
+                    </a>
+                  </div>
+                </td>
+                <td>
+                  {% if f.status >= 200 and f.status < 300 %}
+                  <span class="fuzz-status-badge fuzz-status-200">{{ f.status }} OK</span>
+                  {% elif f.status >= 300 and f.status < 400 %}
+                  <span class="fuzz-status-badge fuzz-status-300">{{ f.status }} REDIR</span>
+                  {% elif f.status >= 400 and f.status < 500 %}
+                  <span class="fuzz-status-badge fuzz-status-400">{{ f.status }} AUTH</span>
+                  {% else %}
+                  <span class="fuzz-status-badge fuzz-status-500">{{ f.status }} ERR</span>
+                  {% endif %}
+                </td>
+                <td style="font-family:var(--mono, monospace);font-size:11px;color:#cbd5e1;">{{ f.size }}</td>
+                <td style="font-family:var(--mono, monospace);font-size:11px;color:var(--text-dim);">{{ f.words }}</td>
+                <td style="text-align:right;">
+                  <div style="display:inline-flex;gap:6px;align-items:center;">
+                    <a href="{{ f.url }}" target="_blank" rel="noopener" class="btn ghost" style="padding:3px 7px;font-size:11px;" title="Open in new tab">↗</a>
+                    <button class="btn ghost" style="padding:3px 7px;font-size:11px;" onclick="copyText('{{ f.url }}')" title="Copy URL">📋</button>
+                    <button class="btn-chat-mini" title="Open AI Chat for this finding" onclick="openItemChat({id:'fuzz_find_{{ loop.index }}', type:'Fuzzing Discovered Path', title:'{{ f.path }} (HTTP {{ f.status }})', subtitle:'Size: {{ f.size }} | Words: {{ f.words }}', data:{path:'{{ f.path }}', url:'{{ f.url }}', status:{{ f.status }}, size:{{ f.size }}, words:{{ f.words }}}})">&#x1F4AC;</button>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            {% elif current_run.status == 'running' %}
+              <tr class="fuzz-empty-row">
+                <td colspan="6" style="text-align:center;padding:24px;color:var(--text-dim);">
+                  <div style="display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;color:var(--cyan);">
+                    <span class="pulse" style="width:8px;height:8px;background:var(--cyan);border-radius:50%;display:inline-block;"></span>
+                    Fuzzing scan in progress... Live results will appear here as discovered.
+                  </div>
+                </td>
+              </tr>
+            {% else %}
+              <tr class="fuzz-empty-row">
+                <td colspan="6" style="text-align:center;padding:20px;color:var(--text-dim);">
+                  No endpoints or responses discovered matching status filters.
+                </td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Raw Command & Terminal Drawer -->
+    <details style="margin-top:12px;background:#050a10;border:1px solid #142232;border-radius:6px;padding:8px 12px;">
+      <summary style="cursor:pointer;color:var(--text-dim);font-size:11px;font-family:var(--mono, monospace);user-select:none;">
+        Console Logs & Diagnostics ▾
+      </summary>
+      <div style="margin-top:8px;">
+        <b style="font-size:10px;color:var(--cyan);display:block;margin-bottom:4px;letter-spacing:0.5px;">COMMAND LINE:</b>
+        <pre style="background:#04070b;border:1px solid #0f1c29;padding:8px 10px;font-size:11px;color:#94a3b8;border-radius:4px;overflow-x:auto;">{{ current_run.command }}</pre>
+        
+        {% if current_run.output %}
+        <b style="font-size:10px;color:var(--cyan);display:block;margin-top:8px;margin-bottom:4px;letter-spacing:0.5px;">RAW TERMINAL OUTPUT (PREVIEW):</b>
+        <pre style="background:#04070b;border:1px solid #0f1c29;padding:8px 10px;font-size:11px;color:#cbd5e1;border-radius:4px;max-height:180px;overflow-y:auto;">{{ current_run.output[:4000] }}</pre>
+        {% endif %}
+
+        {% if current_run.error %}
+        <b style="font-size:10px;color:#ff5555;display:block;margin-top:8px;margin-bottom:4px;letter-spacing:0.5px;">STDERR / DIAGNOSTICS:</b>
+        <pre style="background:rgba(255,68,68,0.06);border:1px solid rgba(255,68,68,0.25);padding:8px 10px;font-size:11px;color:#ff8888;border-radius:4px;overflow-x:auto;">{{ current_run.error }}</pre>
+        {% endif %}
+      </div>
+    </details>
+
+  </div>
+  {% else %}
+  <div class="empty compact" style="margin-top:14px;">
+    <b>No active fuzzing session</b>
+    <p>Launch a directory scan against any authorized target above to begin.</p>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+const HOSTS_MAP = {{ hosts_map_json|default('{}')|safe }};
+let activeFilters = {};
+let activeSearches = {};
+
+function onTargetChanged(targetId) {
+  const selectElem = document.getElementById('target-select');
+  if (!selectElem || selectElem.selectedIndex < 0) return;
+  const selOpt = selectElem.options[selectElem.selectedIndex];
+  if (!selOpt) return;
+  const domain = selOpt.getAttribute('data-domain') || '';
+  const urlInput = document.getElementById('fuzz-url-input');
+  const picker = document.getElementById('subdomain-quick-picker');
+  const countLabel = document.getElementById('subdomain-count-label');
+
+  const hosts = HOSTS_MAP[targetId] || [];
+  picker.innerHTML = '';
+
+  // Base root option
+  const rootOpt = document.createElement('option');
+  rootOpt.value = 'https://' + domain;
+  rootOpt.textContent = `${domain} (Root Domain)`;
+  picker.appendChild(rootOpt);
+
+  hosts.forEach(h => {
+    if (h.val !== domain) {
+      const opt = document.createElement('option');
+      const prefix = h.val.startsWith('http') ? h.val : ('https://' + h.val);
+      opt.value = prefix;
+      opt.textContent = `${h.val} [${h.kind}]`;
+      picker.appendChild(opt);
+    }
+  });
+
+  countLabel.textContent = `${hosts.length} discovered subdomains/hosts`;
+
+  if (!urlInput.value || urlInput.value.includes('example.com') || !urlInput.value.includes(domain)) {
+    urlInput.value = 'https://' + domain;
+  }
+}
+
+function onSubdomainPicked(val) {
+  if (val) {
+    document.getElementById('fuzz-url-input').value = val;
+  }
+}
+
+function updateTabCounts(runId) {
+  const table = document.getElementById(`fuzz-table-${runId}`);
+  if (!table) return;
+  const rows = table.querySelectorAll('tbody tr.fuzz-row');
+  let cAll = rows.length, c200 = 0, c30x = 0, c40x = 0, cOther = 0;
+
+  rows.forEach(r => {
+    const st = parseInt(r.getAttribute('data-status') || '0');
+    if (st >= 200 && st < 300) c200++;
+    else if (st >= 300 && st < 400) c30x++;
+    else if (st >= 400 && st < 500) c40x++;
+    else cOther++;
+  });
+
+  const runCard = document.getElementById(`fuzz-run-${runId}`);
+  if (runCard) {
+    const elAll = runCard.querySelector('.tab-all-count');
+    const el200 = runCard.querySelector('.tab-200-count');
+    const el30x = runCard.querySelector('.tab-30x-count');
+    const el40x = runCard.querySelector('.tab-40x-count');
+    const elOther = runCard.querySelector('.tab-other-count');
+    if (elAll) elAll.textContent = cAll;
+    if (el200) el200.textContent = c200;
+    if (el30x) el30x.textContent = c30x;
+    if (el40x) el40x.textContent = c40x;
+    if (elOther) elOther.textContent = cOther;
+  }
+}
+
+function filterFuzzTab(runId, filter, btn) {
+  activeFilters[runId] = filter;
+  const runCard = document.getElementById(`fuzz-run-${runId}`);
+  if (runCard) {
+    runCard.querySelectorAll('.fuzz-tab-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+  }
+  applyFuzzFilters(runId);
+}
+
+function onFuzzSearch(runId, query) {
+  activeSearches[runId] = (query || '').toLowerCase().trim();
+  applyFuzzFilters(runId);
+}
+
+function applyFuzzFilters(runId) {
+  const table = document.getElementById(`fuzz-table-${runId}`);
+  if (!table) return;
+  const rows = table.querySelectorAll('tbody tr.fuzz-row');
+  const filter = activeFilters[runId] || 'all';
+  const query = activeSearches[runId] || '';
+
+  rows.forEach(r => {
+    const st = parseInt(r.getAttribute('data-status') || '0');
+    const path = (r.getAttribute('data-path') || '').toLowerCase();
+    const url = (r.getAttribute('data-url') || '').toLowerCase();
+
+    let matchesTab = true;
+    if (filter === '200') matchesTab = (st >= 200 && st < 300);
+    else if (filter === '30x') matchesTab = (st >= 300 && st < 400);
+    else if (filter === '40x') matchesTab = (st >= 400 && st < 500);
+    else if (filter === 'other') matchesTab = (st < 200 || st >= 500);
+
+    const matchesSearch = !query || path.includes(query) || url.includes(query) || st.toString().includes(query);
+
+    if (matchesTab && matchesSearch) {
+      r.style.display = '';
+    } else {
+      r.style.display = 'none';
+    }
+  });
+}
+
+function copyVisibleFindings(runId) {
+  const table = document.getElementById(`fuzz-table-${runId}`);
+  if (!table) return;
+  const rows = table.querySelectorAll('tbody tr.fuzz-row');
+  const visibleUrls = [];
+  rows.forEach(r => {
+    if (r.style.display !== 'none') {
+      const u = r.getAttribute('data-url');
+      if (u) visibleUrls.push(u);
+    }
+  });
+  if (visibleUrls.length === 0) {
+    alert('No visible URLs to copy.');
+    return;
+  }
+  navigator.clipboard.writeText(visibleUrls.join('\n')).then(() => {
+    alert(`Copied ${visibleUrls.length} URLs to clipboard!`);
+  });
+}
+
+function copyText(txt) {
+  navigator.clipboard.writeText(txt).then(() => {
+    const flash = document.createElement('div');
+    flash.style.position = 'fixed';
+    flash.style.bottom = '20px';
+    flash.style.right = '20px';
+    flash.style.background = '#00ff88';
+    flash.style.color = '#050d14';
+    flash.style.padding = '8px 14px';
+    flash.style.borderRadius = '5px';
+    flash.style.fontWeight = '700';
+    flash.style.fontSize = '12px';
+    flash.style.zIndex = '9999';
+    flash.textContent = 'Copied to clipboard!';
+    document.body.appendChild(flash);
+    setTimeout(() => flash.remove(), 1600);
+  });
+}
+
+// Live polling for running fuzz scans
+let pollTimer = null;
+function checkRunningScans() {
+  const hasRunningBadge = document.querySelector('.tag.warn');
+  if (!hasRunningBadge) return;
+
+  const currentRunId = {% if current_run %}{{ current_run.id }}{% else %}null{% endif %};
+  const url = currentRunId ? `/api/fuzz-status?run_id=${currentRunId}` : '/api/fuzz-status';
+
+  fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      if (data && data.has_running) {
+        pollTimer = setTimeout(checkRunningScans, 2500);
+      } else {
+        // Run has finished, reload page cleanly to display new findings
+        window.location.reload();
+      }
+    })
+    .catch(() => {
+      pollTimer = setTimeout(checkRunningScans, 4000);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const targetSelect = document.getElementById('target-select');
+  if (targetSelect && targetSelect.value) {
+    onTargetChanged(targetSelect.value);
+  }
+
+  // Initialize counts for current run table
+  {% if current_run %}
+  updateTabCounts({{ current_run.id }});
+  {% endif %}
+
+  // Start polling if running scans exist
+  checkRunningScans();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,341 @@
+{% extends 'base.html' %}
+{% block title %}Audit & Run History · AeroWings{% endblock %}
+{% block crumb %}RUN HISTORY{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">AUDIT TRAIL & TELEMETRY</div>
+    <h1>Execution <em>History.</em></h1>
+    <p>Inspect CLI commands, exit codes, diagnostics, and output streams from previous scans. Manage and clean up execution logs.</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <button class="btn danger" onclick="confirmClearHistory('all')" style="padding:7px 14px;font-size:11px;font-weight:700;">
+      🗑 Clear All History
+    </button>
+  </div>
+</div>
+
+<!-- History Controls & Filter Toolbar -->
+<div class="panel" style="background:#070d14;border:1px solid #142233;border-radius:8px;padding:14px 18px;margin-bottom:20px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+    <!-- Kind Tabs -->
+    <div style="display:flex;gap:6px;flex-wrap:wrap;" id="history-kind-tabs">
+      <button class="fuzz-tab-btn active" data-kind="all" onclick="setKindFilter('all', this)">
+        All Operations (<span id="count-kind-all">{{ scans|length + fuzz|length }}</span>)
+      </button>
+      <button class="fuzz-tab-btn" data-kind="recon" onclick="setKindFilter('recon', this)">
+        Recon Pipeline (<span id="count-kind-recon">{{ scans|length }}</span>)
+      </button>
+      <button class="fuzz-tab-btn" data-kind="fuzz" onclick="setKindFilter('fuzz', this)">
+        Fuzzing Runs (<span id="count-kind-fuzz">{{ fuzz|length }}</span>)
+      </button>
+    </div>
+
+    <!-- Search & Status Filter -->
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <select id="history-status-select" onchange="applyAllFilters()" style="padding:6px 10px;font-size:11px;width:auto;background:#09131d;border:1px solid #1a2a3a;color:#f1f5f9;border-radius:5px;">
+        <option value="all">All Statuses</option>
+        <option value="completed">Completed Only</option>
+        <option value="running">Running Only</option>
+        <option value="failed">Failed / Error Only</option>
+      </select>
+      <input type="text" id="history-search-input" placeholder="Search domain, URL, tool or command..." oninput="applyAllFilters()" style="background:#081018;border:1px solid #1a2a3a;border-radius:5px;padding:6px 12px;color:#e2e8f0;font-size:12px;font-family:var(--mono, monospace);min-width:280px;">
+    </div>
+  </div>
+</div>
+
+<!-- Unified Activity Container -->
+<div id="history-items-container" style="display:flex;flex-direction:column;gap:12px;">
+
+  <!-- Recon Pipeline Scans -->
+  {% for s in scans %}
+  <div class="history-item-card" id="scan-row-{{ s.id }}" data-kind="recon" data-status="{{ s.status }}" data-domain="{{ s.domain|lower }}" data-tool="{{ s.tool|lower }}" data-command="{{ s.command|lower }}" style="background:#070d14;border:1px solid #142233;border-radius:8px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,0.25);transition:all 0.2s ease;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      
+      <!-- Left: Domain & Tool Meta -->
+      <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:260px;">
+        <span class="badge" style="background:rgba(0,210,255,0.1);border:1px solid rgba(0,210,255,0.3);color:#00d2ff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;">RECON</span>
+        <div>
+          <div style="font-size:13px;font-weight:700;color:var(--text-bright);display:flex;align-items:center;gap:8px;">
+            <a href="/targets/{{ s.target_id }}" style="color:#f1f5f9;text-decoration:none;" title="Open target profile">{{ s.domain }}</a>
+            <span style="font-size:11px;color:var(--text-dim);font-weight:400;">· Project: <b style="color:var(--cyan);">{{ s.project_name }}</b></span>
+          </div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:3px;">
+            Tool: <b style="color:#cbd5e1;">{{ s.tool }}</b> · Started: {{ s.started_at }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Status & Metrics -->
+      <div style="display:flex;align-items:center;gap:10px;">
+        {% if s.status == 'completed' %}
+        <span class="tag good" style="font-size:10px;padding:2px 8px;">✓ Completed</span>
+        {% elif s.status == 'running' %}
+        <span class="tag warn" style="font-size:10px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px;">
+          <span class="pulse" style="width:6px;height:6px;background:#ffaa00;border-radius:50%;display:inline-block;"></span> Running
+        </span>
+        {% else %}
+        <span class="tag error" style="font-size:10px;padding:2px 8px;">Failed (Code {{ s.exit_code }})</span>
+        {% endif %}
+      </div>
+
+      <!-- Right: Action Buttons -->
+      <div style="display:flex;align-items:center;gap:6px;">
+        <a class="btn ghost" href="/targets/{{ s.target_id }}" style="padding:4px 9px;font-size:11px;" title="View target assets">
+          View Scope ↗
+        </a>
+        <button class="btn ghost" onclick="toggleDetails('scan-details-{{ s.id }}', this)" style="padding:4px 9px;font-size:11px;">
+          Logs ▾
+        </button>
+        <button class="btn-chat-mini" title="Open AI Chat for this scan" onclick="openItemChat({id:'hist_scan_{{ s.id }}', type:'Recon Scan Execution', title:'{{ s.tool }} on {{ s.domain }}', subtitle:'Status: {{ s.status }}', data:{tool:'{{ s.tool }}', domain:'{{ s.domain }}', status:'{{ s.status }}', exit_code:'{{ s.exit_code }}', command:{{ s.command|tojson|safe }}}})">&#x1F4AC; Chat</button>
+        <button class="btn danger" onclick="deleteHistoryItem('scan', {{ s.id }})" style="padding:4px 8px;font-size:11px;" title="Delete this scan record">
+          🗑
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Diagnostic Logs Drawer -->
+    <div id="scan-details-{{ s.id }}" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #142233;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <b style="font-size:10px;color:var(--cyan);letter-spacing:0.5px;">COMMAND EXECUTED:</b>
+        <button class="btn ghost" style="padding:2px 6px;font-size:10px;" onclick="copyText('{{ s.command|escape }}')">📋 Copy Command</button>
+      </div>
+      <pre style="background:#04070b;border:1px solid #0f1c29;padding:8px 10px;font-size:11px;color:#94a3b8;border-radius:4px;overflow-x:auto;">{{ s.command }}</pre>
+
+      {% if s.output %}
+      <b style="font-size:10px;color:var(--cyan);display:block;margin-top:8px;margin-bottom:4px;letter-spacing:0.5px;">OUTPUT LOG:</b>
+      <pre style="background:#04070b;border:1px solid #0f1c29;padding:8px 10px;font-size:11px;color:#cbd5e1;border-radius:4px;max-height:160px;overflow-y:auto;">{{ s.output[:3000] }}</pre>
+      {% endif %}
+
+      {% if s.error %}
+      <b style="font-size:10px;color:#ff5555;display:block;margin-top:8px;margin-bottom:4px;letter-spacing:0.5px;">DIAGNOSTICS / STDERR:</b>
+      <pre style="background:rgba(255,68,68,0.06);border:1px solid rgba(255,68,68,0.25);padding:8px 10px;font-size:11px;color:#ff8888;border-radius:4px;overflow-x:auto;">{{ s.error }}</pre>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- Fuzzing Runs -->
+  {% for f in fuzz %}
+  <div class="history-item-card" id="fuzz-row-{{ f.id }}" data-kind="fuzz" data-status="{{ f.status }}" data-domain="{{ f.domain|lower }}" data-url="{{ f.url|lower }}" data-tool="{{ f.tool|lower }}" data-command="{{ f.command|lower }}" style="background:#070d14;border:1px solid #142233;border-radius:8px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,0.25);transition:all 0.2s ease;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      
+      <!-- Left: Domain & URL Meta -->
+      <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:260px;">
+        <span class="badge" style="background:rgba(255,170,0,0.1);border:1px solid rgba(255,170,0,0.3);color:#ffaa00;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;">FUZZ</span>
+        <div>
+          <div style="font-size:13px;font-weight:700;color:var(--text-bright);display:flex;align-items:center;gap:8px;">
+            <a href="/fuzzing?run_id={{ f.id }}" style="color:#f1f5f9;text-decoration:none;" title="Open in Fuzzing Lab">{{ f.domain }}</a>
+            <span style="font-family:var(--mono, monospace);font-size:11px;color:var(--cyan);background:rgba(0,210,255,0.06);padding:2px 6px;border-radius:3px;">{{ f.url }}</span>
+          </div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:3px;">
+            Engine: <b style="color:#cbd5e1;">{{ f.tool }}</b> · Started: {{ f.started_at }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Findings & Status -->
+      <div style="display:flex;align-items:center;gap:10px;">
+        {% if f.findings_count and f.findings_count > 0 %}
+        <span class="badge" style="background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.35);color:#00ff88;font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;">
+          {{ f.findings_count }} findings
+        </span>
+        {% else %}
+        <span style="color:var(--text-dim);font-size:11px;">0 findings</span>
+        {% endif %}
+
+        {% if f.status == 'completed' %}
+        <span class="tag good" style="font-size:10px;padding:2px 8px;">✓ Completed</span>
+        {% elif f.status == 'running' %}
+        <span class="tag warn" style="font-size:10px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px;">
+          <span class="pulse" style="width:6px;height:6px;background:#ffaa00;border-radius:50%;display:inline-block;"></span> Running
+        </span>
+        {% else %}
+        <span class="tag error" style="font-size:10px;padding:2px 8px;">Failed (Code {{ f.exit_code }})</span>
+        {% endif %}
+      </div>
+
+      <!-- Right: Action Buttons -->
+      <div style="display:flex;align-items:center;gap:6px;">
+        <a class="btn primary" href="/fuzzing?run_id={{ f.id }}" style="padding:4px 9px;font-size:11px;font-weight:700;" title="Load structured findings into Fuzzing Lab">
+          Open in Lab ↗
+        </a>
+        <button class="btn ghost" onclick="toggleDetails('fuzz-details-{{ f.id }}', this)" style="padding:4px 9px;font-size:11px;">
+          Logs ▾
+        </button>
+        <button class="btn-chat-mini" title="Open AI Chat for this fuzzing run" onclick="openItemChat({id:'hist_fuzz_{{ f.id }}', type:'Fuzzing Run Execution', title:'Fuzz {{ f.tool }} on {{ f.domain }}', subtitle:'Findings: {{ f.findings_count }}', data:{tool:'{{ f.tool }}', domain:'{{ f.domain }}', url:'{{ f.url }}', status:'{{ f.status }}', findings:{{ f.findings_count }}, command:{{ f.command|tojson|safe }}}})">&#x1F4AC; Chat</button>
+        <button class="btn danger" onclick="deleteHistoryItem('fuzz', {{ f.id }})" style="padding:4px 8px;font-size:11px;" title="Delete this fuzzing run record">
+          🗑
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Diagnostic Logs Drawer -->
+    <div id="fuzz-details-{{ f.id }}" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #142233;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <b style="font-size:10px;color:var(--cyan);letter-spacing:0.5px;">COMMAND EXECUTED:</b>
+        <button class="btn ghost" style="padding:2px 6px;font-size:10px;" onclick="copyText('{{ f.command|escape }}')">📋 Copy Command</button>
+      </div>
+      <pre style="background:#04070b;border:1px solid #0f1c29;padding:8px 10px;font-size:11px;color:#94a3b8;border-radius:4px;overflow-x:auto;">{{ f.command }}</pre>
+
+      {% if f.output %}
+      <b style="font-size:10px;color:var(--cyan);display:block;margin-top:8px;margin-bottom:4px;letter-spacing:0.5px;">OUTPUT LOG (PREVIEW):</b>
+      <pre style="background:#04070b;border:1px solid #0f1c29;padding:8px 10px;font-size:11px;color:#cbd5e1;border-radius:4px;max-height:160px;overflow-y:auto;">{{ f.output[:2500] }}</pre>
+      {% endif %}
+
+      {% if f.error %}
+      <b style="font-size:10px;color:#ff5555;display:block;margin-top:8px;margin-bottom:4px;letter-spacing:0.5px;">DIAGNOSTICS / STDERR:</b>
+      <pre style="background:rgba(255,68,68,0.06);border:1px solid rgba(255,68,68,0.25);padding:8px 10px;font-size:11px;color:#ff8888;border-radius:4px;overflow-x:auto;">{{ f.error }}</pre>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- Empty State (if no runs or filtered out) -->
+  <div id="history-empty-card" class="empty compact" style="display:{% if scans or fuzz %}none{% else %}block{% endif %};margin-top:14px;">
+    <b>No execution history records found</b>
+    <p>Completed recon scans and fuzzing runs will appear here.</p>
+  </div>
+</div>
+
+<script>
+let currentKind = 'all';
+
+function setKindFilter(kind, btn) {
+  currentKind = kind;
+  document.querySelectorAll('#history-kind-tabs .fuzz-tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  applyAllFilters();
+}
+
+function applyAllFilters() {
+  const query = (document.getElementById('history-search-input')?.value || '').toLowerCase().trim();
+  const statusFilter = document.getElementById('history-status-select')?.value || 'all';
+  const items = document.querySelectorAll('.history-item-card');
+  let visibleCount = 0;
+
+  items.forEach(item => {
+    const kind = item.getAttribute('data-kind') || '';
+    const status = item.getAttribute('data-status') || '';
+    const domain = item.getAttribute('data-domain') || '';
+    const url = item.getAttribute('data-url') || '';
+    const tool = item.getAttribute('data-tool') || '';
+    const cmd = item.getAttribute('data-command') || '';
+
+    const matchesKind = (currentKind === 'all' || kind === currentKind);
+    const matchesStatus = (statusFilter === 'all' || status === statusFilter);
+    const matchesSearch = !query || domain.includes(query) || url.includes(query) || tool.includes(query) || cmd.includes(query);
+
+    if (matchesKind && matchesStatus && matchesSearch) {
+      item.style.display = '';
+      visibleCount++;
+    } else {
+      item.style.display = 'none';
+    }
+  });
+
+  const emptyCard = document.getElementById('history-empty-card');
+  if (emptyCard) {
+    emptyCard.style.display = visibleCount === 0 ? 'block' : 'none';
+  }
+}
+
+function toggleDetails(drawerId, btn) {
+  const el = document.getElementById(drawerId);
+  if (!el) return;
+  const isHidden = (el.style.display === 'none' || !el.style.display);
+  el.style.display = isHidden ? 'block' : 'none';
+  btn.textContent = isHidden ? 'Logs ▴' : 'Logs ▾';
+}
+
+async function deleteHistoryItem(type, id) {
+  const name = type === 'scan' ? `Recon scan #${id}` : `Fuzzing run #${id}`;
+  if (!confirm(`Are you sure you want to permanently delete ${name}?`)) return;
+
+  const url = `/history/${type}/${id}/delete`;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    if (res.ok) {
+      const rowId = type === 'scan' ? `scan-row-${id}` : `fuzz-row-${id}`;
+      const row = document.getElementById(rowId);
+      if (row) {
+        row.style.opacity = '0';
+        row.style.transform = 'scale(0.97)';
+        setTimeout(() => {
+          row.remove();
+          updateLiveCounts();
+          applyAllFilters();
+        }, 200);
+      }
+      showToast('Record deleted successfully');
+    } else {
+      alert('Failed to delete record. Please try again.');
+    }
+  } catch (err) {
+    alert('Network error while deleting record.');
+  }
+}
+
+async function confirmClearHistory(kind) {
+  const label = kind === 'all' ? 'ALL history (recon scans and fuzzing runs)' : `${kind} history`;
+  if (!confirm(`CAUTION: Are you sure you want to permanently purge ${label}? This cannot be undone.`)) return;
+
+  try {
+    const res = await fetch('/history/clear', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({ kind })
+    });
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert('Failed to clear history.');
+    }
+  } catch (err) {
+    alert('Network error while clearing history.');
+  }
+}
+
+function updateLiveCounts() {
+  const scanRows = document.querySelectorAll('.history-item-card[data-kind="recon"]');
+  const fuzzRows = document.querySelectorAll('.history-item-card[data-kind="fuzz"]');
+  const elAll = document.getElementById('count-kind-all');
+  const elRecon = document.getElementById('count-kind-recon');
+  const elFuzz = document.getElementById('count-kind-fuzz');
+
+  if (elAll) elAll.textContent = scanRows.length + fuzzRows.length;
+  if (elRecon) elRecon.textContent = scanRows.length;
+  if (elFuzz) elFuzz.textContent = fuzzRows.length;
+}
+
+function showToast(msg) {
+  const flash = document.createElement('div');
+  flash.style.position = 'fixed';
+  flash.style.bottom = '20px';
+  flash.style.right = '20px';
+  flash.style.background = '#00ff88';
+  flash.style.color = '#050d14';
+  flash.style.padding = '8px 14px';
+  flash.style.borderRadius = '5px';
+  flash.style.fontWeight = '700';
+  flash.style.fontSize = '12px';
+  flash.style.zIndex = '9999';
+  flash.textContent = msg;
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 1600);
+}
+
+function copyText(txt) {
+  navigator.clipboard.writeText(txt).then(() => {
+    showToast('Copied to clipboard!');
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,9 @@
+# Python cache only
+__pycache__/
+*.py[cod]
+
+# Secrets and local databases (never commit)
+.env
+*.db
+*.db-wal
+*.db-shm

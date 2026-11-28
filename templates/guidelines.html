@@ -1,0 +1,481 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('guidelines_title') }} · AeroWings{% endblock %}
+{% block crumb %}{{ t('nav_guidelines')|upper }}{% endblock %}
+
+{% block content %}
+<style>
+  .guide-container {
+    max-width: 1050px;
+    margin: 0 auto 60px auto;
+  }
+  .guide-nav-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    background: var(--panel-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    position: sticky;
+    top: 60px;
+    z-index: 10;
+    backdrop-filter: blur(8px);
+  }
+  .guide-nav-btn {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 4px;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .guide-nav-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    transform: translateY(-1px);
+  }
+  .guide-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 22px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    transition: border-color 0.2s ease;
+  }
+  .guide-card:hover {
+    border-color: var(--cyan);
+  }
+  .guide-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .guide-card-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-bright);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .guide-step-list {
+    list-style: none;
+    padding: 0;
+    margin: 16px 0 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .guide-step-item {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: var(--panel-secondary);
+    padding: 12px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .guide-step-badge {
+    background: var(--mint-bg);
+    color: var(--cyan);
+    border: 1px solid var(--mint-border);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .guide-callout {
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .guide-callout.tip {
+    background: var(--mint-bg);
+    border: 1px solid var(--mint-border);
+    color: var(--cyan);
+  }
+  .guide-callout.alert {
+    background: var(--orange-bg);
+    border: 1px solid var(--orange-border);
+    color: var(--orange);
+  }
+</style>
+
+<div class="guide-container">
+  <!-- Page Header -->
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow" style="color:var(--cyan);font-weight:700;">{{ t('guidelines_eyebrow') }}</div>
+      <h1 style="display:flex;align-items:center;gap:12px;">
+        <span>📖</span>
+        <span>{{ t('guidelines_title') }}</span>
+      </h1>
+      <p>{{ t('guidelines_desc') }}</p>
+    </div>
+    <div>
+      <a href="/settings" class="btn ghost" style="padding:8px 16px;font-size:12px;">
+        ⚙️ {{ t('nav_settings') }}
+      </a>
+    </div>
+  </div>
+
+  <!-- Sticky Quick Navigation Pills -->
+  <div class="guide-nav-bar">
+    <a href="#sec-intro" class="guide-nav-btn">🌐 1. Architecture</a>
+    <a href="#sec-scope" class="guide-nav-btn">📁 2. Projects & Scope</a>
+    <a href="#sec-recon" class="guide-nav-btn">⚡ 3. Recon Engine</a>
+    <a href="#sec-graph" class="guide-nav-btn">🌐 4. Attack Graph</a>
+    <a href="#sec-takeover" class="guide-nav-btn">🛡️ 5. Subdomain Takeover</a>
+    <a href="#sec-compass" class="guide-nav-btn">🧭 6. Compass AI</a>
+    <a href="#sec-darkweb" class="guide-nav-btn">💻 7. DarkWeb & Telemetry</a>
+    <a href="#sec-reports" class="guide-nav-btn">📄 8. Executive Reports</a>
+    <a href="#sec-telegram" class="guide-nav-btn">📱 9. Telegram Alerts</a>
+    <a href="#sec-themes" class="guide-nav-btn">🎨 10. Themes & Lang</a>
+  </div>
+
+  <!-- SECTION 1: Architecture -->
+  <div class="guide-card" id="sec-intro">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>🌐</span>
+        <span>{{ t('guide_sec_intro_title') }}</span>
+      </h3>
+      <span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);">Dual-Port Architecture</span>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      ReconForge operates on an integrated dual-server system designed to isolate heavy darkweb leak intelligence parsing from fast offensive perimeter reconnaissance:
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">PORT {{ recon_port }}</span>
+        <div>
+          <b style="color:var(--cyan);">ReconForge Core (Attack Surface Management):</b>
+          <div>Handles projects scope, background passive/active reconnaissance pipelines, D3 topology graphing, subdomain takeover detection, directory fuzzing, and AI triage.</div>
+        </div>
+      </div>
+      <div class="guide-step-item">
+        <div>
+          <b style="color:var(--red);">DarkWeb Threat Intelligence & Stealer Telemetry:</b>
+          <div>Dedicated high-performance ingestion engine for stealer logs (RedLine, Meta, Racoon, Vidar), victim computer hardware telemetry, crypto wallet artifacts, and credential breach search.</div>
+        </div>
+      </div>
+    </div>
+    <div class="guide-callout tip">
+      <span>💡</span>
+      <span>Both servers share cookies and settings automatically. Changing your active theme or language on either server syncs across both instantly.</span>
+    </div>
+  </div>
+
+  <!-- SECTION 2: Projects & Scope -->
+  <div class="guide-card" id="sec-scope">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>📁</span>
+        <span>Projects & Scope Boundary Management</span>
+      </h3>
+      <span class="badge" style="background:var(--panel-secondary);border:1px solid var(--border);">Target Isolation</span>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      ReconForge uses strict project containers to ensure authorized offensive assessments remain segregated:
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">STEP 1</span>
+        <div><b>Create a Project:</b> Navigate to <code>/projects</code> and define your client or company scope (e.g. "Primary Infrastructure").</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">STEP 2</span>
+        <div><b>Add Target Root Domains:</b> Inside the project, add root domains (e.g. <code>example.com</code>). Each target maintains its own isolated database of subdomains, live hosts, open ports, and URLs.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">STEP 3</span>
+        <div><b>Scope Authorization Checkbox:</b> Every scan requires confirming authorization before execution to comply with ethical security testing standards.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: Recon Engine -->
+  <div class="guide-card" id="sec-recon">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>⚡</span>
+        <span>{{ t('guide_sec_recon_title') }}</span>
+      </h3>
+      <span class="badge" style="background:var(--cyan);color:var(--bg);font-weight:700;">Fast & Deep Modes</span>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      The Reconnaissance Engine executes continuous multi-threaded discovery scans completely in the background without freezing the UI:
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">FAST (~45s)</span>
+        <div>
+          <b>Phase 01 & 02:</b> Runs <code>subfinder</code> for passive certificate transparency OSINT, immediately followed by <code>httpx</code> and <code>dnsx</code> with 50 concurrent threads to probe responsive web hosts.
+        </div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">DEEP (FULL)</span>
+        <div>
+          <b>Phases 01 to 04:</b> Includes passive OSINT, live HTTP resolution, archive endpoint scraping (<code>gau</code> + <code>waybackurls</code> + <code>katana</code>), and network service port sweeps (<code>naabu</code> at 250 pkts/s).
+        </div>
+      </div>
+    </div>
+    <div class="guide-callout alert">
+      <span>⚠️</span>
+      <span>You can navigate away, inspect other projects, or close the browser while a scan is running; progress updates via live polling and alerts you on completion.</span>
+    </div>
+  </div>
+
+  <!-- SECTION 4: Attack Graph -->
+  <div class="guide-card" id="sec-graph">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>🌐</span>
+        <span>{{ t('guide_sec_graph_title') }}</span>
+      </h3>
+      <span class="badge" style="background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid #38bdf8;">D3.js Force Simulation</span>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      Located inside every target profile under the <b>"🌐 Interactive Attack Graph"</b> tab. Visualizes relationships between assets as an interactive physics simulation:
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">CYAN NODE</span>
+        <div><b>Target Root Domain:</b> The central parent node anchored in the middle of the graph.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge" style="background:rgba(56,189,248,0.2);color:#38bdf8;">BLUE NODES</span>
+        <div><b>Discovered Subdomains:</b> Branches extending from the root domain.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge" style="background:rgba(16,185,129,0.2);color:#10b981;">GREEN NODES</span>
+        <div><b>Live HTTP/HTTPS Hosts:</b> Web servers confirmed active by the HTTP probing engine.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge" style="background:rgba(168,85,247,0.2);color:#a855f7;">PURPLE NODES</span>
+        <div><b>Open Network Ports:</b> Active services detected on target infrastructure.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge" style="background:rgba(249,115,22,0.2);color:#f97316;">ORANGE NODES</span>
+        <div><b>Discovered URLs / Endpoints:</b> Crawled paths and API routes.</div>
+      </div>
+    </div>
+    <div class="guide-callout tip">
+      <span>💡</span>
+      <span>You can drag nodes to rearrange them, scroll mousewheel to zoom in/out, and click any node to display its details in the bottom inspector tray.</span>
+    </div>
+  </div>
+
+  <!-- SECTION 5: Subdomain Takeover -->
+  <div class="guide-card" id="sec-takeover">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>🛡️</span>
+        <span>{{ t('guide_sec_takeover_title') }}</span>
+      </h3>
+      <span class="badge" style="background:var(--orange-bg);color:var(--orange);border:1px solid var(--orange-border);">DNS Resilience</span>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      Dangling DNS pointers occur when a subdomain points to a third-party service (like AWS S3 or GitHub Pages) that has been deleted or expired, allowing an adversary to register the name and hijack the domain.
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">HOW IT WORKS</span>
+        <div>
+          Click <b>"🛡️ Audit Subdomain Takeovers"</b> in the target profile. The engine resolves CNAME destinations and performs HTTP signature checks against 12 major cloud providers:
+          <code>Amazon S3</code>, <code>GitHub Pages</code>, <code>Heroku</code>, <code>Cloudflare (1016 error)</code>, <code>Vercel</code>, <code>Azure Websites</code>, <code>Shopify</code>, <code>Fastly</code>, and <code>WordPress</code>.
+        </div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">RESULTS</span>
+        <div>Displays a green banner if all subdomains are safe, or red alert cards detailing the vulnerable subdomain, provider, severity, and dangling CNAME pointer.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 6: Compass AI -->
+  <div class="guide-card" id="sec-compass">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>🧭</span>
+        <span>{{ t('guide_sec_compass_title') }}</span>
+      </h3>
+      <span class="badge" style="background:linear-gradient(135deg, var(--cyan), var(--blue));color:var(--bg);font-weight:700;">AI & Burp MCP</span>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      Compass bridges ReconForge with your live <b>Burp Suite</b> proxy via the Model Context Protocol (MCP) and Google Gemini LLM:
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">BURP BRIDGE</span>
+        <div>Pulls proxy history and sitemaps directly into your ReconForge project without manual exporting.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">JS AST ANALYSIS</span>
+        <div>Analyzes client-side JavaScript bundles to extract hidden API routes, sensitive hardcoded tokens, and dangerous client-side DOM XSS sinks (e.g. <code>innerHTML</code>, <code>eval</code>).</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">NEURAL TRIAGE</span>
+        <div>Ranks discovered endpoints by risk score so you know exactly which parameters to test first.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 7: DarkWeb Intel & Telemetry -->
+  <div class="guide-card" id="sec-darkweb">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>💻</span>
+        <span>{{ t('guide_sec_darkweb_title') }}</span>
+      </h3>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      The DarkWeb Intelligence portal (accessible at <code>/darkweb</code> or via the top navigation) parses compromised stealer archives:
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">LEAK INGESTION</span>
+        <div>Pick any folder containing stealer dump logs. The parser extracts URL, username, password, and country, automatically sanitizing and storing them in SQLite.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">VICTIM TELEMETRY</span>
+        <div>Parses <code>UserInformation.txt</code> and <code>System_Info.txt</code> to extract victim IP address, OS build, CPU model, GPU graphics adapter, and local username.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">CRYPTO WALLETS</span>
+        <div>Detects exported cryptocurrency wallet directories and seed phrase backups (MetaMask, Exodus, Telegram desktop sessions).</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">BREACH CHECKER</span>
+        <div>Search any email or domain instantly to verify if it has been exposed in compromised credentials.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 8: Executive Reports -->
+  <div class="guide-card" id="sec-reports">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>📄</span>
+        <span>{{ t('guide_sec_reports_title') }}</span>
+      </h3>
+      <span class="badge" style="background:var(--purple-bg);color:var(--purple);border:1px solid var(--purple-border);">Printable PDF</span>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      One-click executive assessment reports formatted specifically for stakeholders, auditors, and management:
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">TARGET REPORT</span>
+        <div>Accessible from any target profile via <b>"📄 Executive Threat Report"</b>. Includes asset breakdowns, verification status, and audit execution logs.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">DARKWEB REPORT</span>
+        <div>Accessible from DarkWeb Intel via <b>"📄 Executive Threat Report"</b>. Includes compromised credentials counts, top targeted domains, victim telemetry records, and crypto artifacts.</div>
+      </div>
+    </div>
+    <div class="guide-callout tip">
+      <span>💡</span>
+      <span>Click <b>"Print / Save PDF"</b> on the report page to generate a clean, branded PDF report with all navigation buttons automatically hidden.</span>
+    </div>
+  </div>
+
+  <!-- SECTION 9: Telegram Alerts -->
+  <div class="guide-card" id="sec-telegram">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>📱</span>
+        <span>{{ t('guide_sec_telegram_title') }}</span>
+      </h3>
+      <span class="badge" style="background:rgba(6,182,212,0.15);color:var(--cyan);border:1px solid var(--cyan);">Push Notifications</span>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      Stay informed in real time when you are away from your workstation:
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">SETUP</span>
+        <div>Open <b>Settings</b> (`/settings`) and scroll to the <b>Telegram Webhook & Alerting</b> section.</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">CREDENTIALS</span>
+        <div>Enter your <b>Bot Token</b> (from <code>@BotFather</code>) and your <b>Chat ID</b> (from <code>@userinfobot</code>).</div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">AUTOMATION</span>
+        <div>Check the boxes to receive instant notifications when background recon scans finish or when new leak folders are ingested. Click <b>"Send Test Alert"</b> to verify.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 10: Themes & Languages -->
+  <div class="guide-card" id="sec-themes">
+    <div class="guide-card-head">
+      <h3 class="guide-card-title">
+        <span>🎨</span>
+        <span>{{ t('guide_sec_settings_title') }}</span>
+      </h3>
+      <span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);">100% Bilingual</span>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin:0;">
+      Settings is the central control hub for your visual experience:
+    </p>
+    <div class="guide-step-list">
+      <div class="guide-step-item">
+        <span class="guide-step-badge">THEMES</span>
+        <div>
+          Choose between 4 professionally balanced themes:
+          <b>Default Cyber Blue</b>, <b>Telegram Matrix (Emerald)</b>, <b>Crimson Luxury (Ruby)</b>, and <b>Cyberpunk OLED Neon (Pitch Black)</b>.
+        </div>
+      </div>
+      <div class="guide-step-item">
+        <span class="guide-step-badge">LANGUAGES</span>
+        <div>
+          Switch between <b>English (LTR)</b> and <b>العربية (RTL)</b>. The platform uses a zero-bleeding translation dictionary ensuring all titles, badges, tables, and dialogs are 100% pure in your selected language.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Action Card -->
+  <div class="panel" style="text-align:center;padding:30px 20px;background:var(--panel-secondary);">
+    <h3 style="margin-bottom:8px;font-size:18px;">Ready to Begin Assessment?</h3>
+    <p style="color:var(--text-dim);font-size:13px;max-width:540px;margin:0 auto 20px;">
+      Navigate to Projects to define your target scope or check Settings to customize your visual theme and Telegram alerts.
+    </p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <a href="/projects" class="btn primary" style="padding:10px 24px;font-weight:700;">
+        📁 Open Projects
+      </a>
+      <a href="/settings" class="btn ghost" style="padding:10px 24px;">
+        ⚙️ Open Settings
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

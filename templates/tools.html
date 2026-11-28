@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('tools_title') }} · {{ t('brand_title') }}{% endblock %}
+{% block crumb %}{{ t('nav_tools')|upper }}{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">{{ t('tools_eyebrow') }}</div>
+    <h1>{{ t('tools_title') }}</h1>
+    <p>{{ t('tools_desc') }}</p>
+  </div>
+  <div class="top-scan-pill">
+    <span class="pulse"></span>
+    <span>{{ t('tools_all_ready') }}</span>
+  </div>
+</div>
+
+<div class="tool-cards">
+  {% for key, tool in tools.items() %}
+  <div class="tool-card">
+    <div class="tool-card-top">
+      <div class="tool-symbol">⚙</div>
+      <span class="tag {{ 'good' if availability[key] else 'error' }}">
+        {{ t('tools_available') if availability[key] else t('tools_not_found') }}
+      </span>
+    </div>
+    <h3>{{ tool.label }}</h3>
+    <p>{{ t('tools_binary_cmd') }} <code>{{ tool.cmd }}</code></p>
+    <code title="{{ paths[key] }}">{{ paths[key] }}</code>
+    <div class="tool-kind">{{ tool.kind.replace('_', ' ') }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

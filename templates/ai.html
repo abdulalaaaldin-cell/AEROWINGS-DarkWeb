@@ -1,0 +1,2253 @@
+{% extends "base.html" %}
+
+{% block title %}AI Copilot · AeroWings{% endblock %}
+{% block crumb %}AI COPILOT{% endblock %}
+
+{% block content %}
+<div class="ai-container">
+  <!-- Top Header & Global Status -->
+  <div class="ai-header">
+    <div>
+      <h2 class="ai-title">{{ t('ai_header_title') }}</h2>
+      <p class="ai-subtitle">Local-first attack surface intelligence powered by live Burp Suite MCP & Gemini LLM.</p>
+    </div>
+    <div class="ai-status-wrap">
+      <div id="global-burp-pill" class="burp-status-pill offline">
+        <span class="status-indicator"></span>
+        <span id="global-burp-text">{{ t('ai_burp_checking') }}</span>
+      </div>
+      <button onclick="checkBurpStatus(true)" class="btn-refresh" title="Test Burp MCP Connection">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Global Disconnected Banner -->
+  <div id="burp-offline-banner" class="burp-offline-alert" style="display:none;">
+    <div class="alert-content">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+      <div>
+        <strong>{{ t('ai_burp_disconnected') }}</strong>
+        <span>AeroWings requires Burp Suite MCP Server active on port <code>9876</code>. Action buttons are disabled until Burp is reachable.</span>
+      </div>
+    </div>
+    <button onclick="checkBurpStatus(true)" class="btn-recheck">Retry Connection</button>
+  </div>
+
+  <!-- 5 Clean Navigation Tabs -->
+  <div class="ai-tabs-bar">
+    <button id="tab-btn-js" class="ai-tab-btn active" onclick="switchAITab('js')">
+      JavaScript & Route Intelligence
+    </button>
+    <button id="tab-btn-bridge" class="ai-tab-btn" onclick="switchAITab('bridge')">
+      Burp Suite Bridge & Ingest
+    </button>
+    <button id="tab-btn-compass" class="ai-tab-btn" onclick="switchAITab('compass')">
+      Compass AI Explainer
+    </button>
+    <button id="tab-btn-archive" class="ai-tab-btn" onclick="switchAITab('archive')">
+      AI Audit Archive ({{ recent_runs|length }})
+    </button>
+    <button id="tab-btn-settings" class="ai-tab-btn" onclick="switchAITab('settings')">
+      AI & MCP Settings
+    </button>
+    <button id="tab-btn-autotest" class="ai-tab-btn" onclick="switchAITab('autotest')" style="color:#00ff88;border-color:rgba(0,255,136,0.25);">
+      🤖 AI Auto-Tester
+    </button>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- TAB 1: JAVASCRIPT & ROUTE INTELLIGENCE -->
+  <!-- ==================================================================== -->
+  <div id="pane-js" class="ai-tab-pane active">
+    <!-- Single Domain Input Workflow -->
+    <div class="ai-card workflow-card">
+      <div class="workflow-header">
+        <div>
+          <h3 class="card-title">Extract & Analyze JavaScript</h3>
+          <p class="card-desc">Queries Burp Suite MCP for all JavaScript bundles captured for this domain, then runs AST & AI static analysis.</p>
+        </div>
+        <span class="badge badge-accent">Burp Proxy & Sitemap Source</span>
+      </div>
+
+      <form id="js-analysis-form" onsubmit="executeTab1Analysis(event)">
+        <div class="input-action-row">
+          <div class="input-wrap">
+            <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+            <input type="text" id="tab1-domain" placeholder="Target Domain (e.g. hubstaff.com or wolt.com)" required autocomplete="off">
+          </div>
+          <button type="submit" id="btn-tab1-analyze" class="btn-accent">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            Analyze
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Progress State -->
+    <div id="tab1-progress" class="ai-progress-card" style="display:none;">
+      <div class="spinner-ring"></div>
+      <div>
+        <div class="progress-title" id="tab1-progress-title">Querying Burp Suite MCP...</div>
+        <div class="progress-sub" id="tab1-progress-sub">Extracting cached JavaScript bundles and running AST static analyzers...</div>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div id="tab1-empty" class="ai-empty-state" style="display:none;">
+      <div class="empty-icon">📁</div>
+      <h4>No JavaScript captured in Burp for this domain</h4>
+      <p id="tab1-empty-desc">Burp Suite has not intercepted any .js files for this host yet. Browse the target through your Burp proxy or crawl it, then retry.</p>
+    </div>
+
+    <!-- Structured Results Container (4 Clean Sections) -->
+    <div id="tab1-results" style="display:none;margin-top:20px;">
+      <!-- Summary Banner -->
+      <div class="results-summary-card">
+        <div>
+          <span class="summary-label">INSPECTION SUMMARY</span>
+          <div id="tab1-summary-text" class="summary-text"></div>
+        </div>
+        <div class="summary-badges">
+          <span id="tab1-badge-scripts" class="badge">0 Scripts</span>
+          <span id="tab1-badge-endpoints" class="badge badge-accent">0 Routes</span>
+          <span id="tab1-badge-sinks" class="badge badge-warn">0 Sinks</span>
+        </div>
+      </div>
+
+      <!-- Section 1: Discovered API Endpoints -->
+      <div class="ai-card" style="margin-top:18px;">
+        <div class="section-title-row">
+          <div>
+            <h4 class="section-title">Hidden API Endpoints & Routes</h4>
+            <p class="section-desc">Internal routes, REST paths, and fetch targets mined from client-side bundle routing tables.</p>
+          </div>
+          <span id="tab1-endpoints-count" class="badge badge-accent">0</span>
+        </div>
+        <div class="table-wrap">
+          <table class="ai-table">
+            <thead>
+              <tr>
+                <th style="width:75px;">METHOD</th>
+                <th>ENDPOINT ROUTE</th>
+                <th>PARAMETERS</th>
+                <th>SOURCE FILE</th>
+                <th style="text-align:right;width:100px;">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="tab1-endpoints-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 2: DOM Execution Sinks -->
+      <div class="ai-card" style="margin-top:18px;">
+        <div class="section-title-row">
+          <div>
+            <h4 class="section-title">Client-Side DOM Sinks (XSS Risks)</h4>
+            <p class="section-desc">Execution sinks (innerHTML, eval, document.write, location assignment) that handle dynamic input.</p>
+          </div>
+          <span id="tab1-sinks-count" class="badge badge-warn">0</span>
+        </div>
+        <div id="tab1-sinks-container" class="findings-grid"></div>
+      </div>
+
+      <!-- Section 3: Hardcoded Secrets & Tokens -->
+      <div class="ai-card" style="margin-top:18px;">
+        <div class="section-title-row">
+          <div>
+            <h4 class="section-title">Hardcoded Secrets & Configurations</h4>
+            <p class="section-desc">Exposed API keys, authorization headers, or sensitive cloud credentials detected in JavaScript.</p>
+          </div>
+          <span id="tab1-secrets-count" class="badge badge-danger">0</span>
+        </div>
+        <div id="tab1-secrets-container" class="findings-grid"></div>
+      </div>
+
+      <!-- Section 4: Discovered Parameters -->
+      <div class="ai-card" style="margin-top:18px;">
+        <div class="section-title-row">
+          <div>
+            <h4 class="section-title">Interesting Parameters Discovered</h4>
+            <p class="section-desc">Query and request payload keys extracted from client-side network call declarations.</p>
+          </div>
+          <span id="tab1-params-count" class="badge">0</span>
+        </div>
+        <div id="tab1-params-container" class="tags-cluster"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- TAB 2: BURP SUITE BRIDGE & INGEST -->
+  <!-- ==================================================================== -->
+  <div id="pane-bridge" class="ai-tab-pane" style="display:none;">
+    <div class="two-col-grid">
+      <!-- Status Card -->
+      <div class="ai-card">
+        <h3 class="card-title">Burp Suite MCP Connection</h3>
+        <p class="card-desc">Real-time status of the local Model Context Protocol listener.</p>
+
+        <div class="meta-list">
+          <div class="meta-row">
+            <span class="meta-label">Protocol:</span>
+            <span class="meta-val">Model Context Protocol (SSE)</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Endpoint:</span>
+            <span class="meta-val" id="bridge-endpoint-val">{{ burp_url }}</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Status:</span>
+            <span class="meta-val" id="bridge-status-val">Checking...</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">Tools Available:</span>
+            <span class="meta-val" id="bridge-tools-val">27 Burp MCP Tools</span>
+          </div>
+        </div>
+
+        <button onclick="checkBurpStatus(true)" class="btn-outline" style="margin-top:16px;">
+          Test Burp Connection
+        </button>
+      </div>
+
+      <!-- Ingest Control Card -->
+      <div class="ai-card">
+        <h3 class="card-title">Ingest Burp Traffic into Project</h3>
+        <p class="card-desc">Pulls captured hosts, subdomains, and endpoints for a domain and automatically maps them into a AeroWings project.</p>
+
+        <form id="ingest-form" onsubmit="executeTab2Ingest(event)">
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="field-label">Target Domain in Burp</label>
+            <input type="text" id="ingest-domain" placeholder="e.g. hubstaff.com" required>
+          </div>
+
+          <div class="form-group" style="margin-bottom:16px;">
+            <label class="field-label">Destination AeroWings Project</label>
+            <select id="ingest-project-id" required>
+              {% for p in projects %}
+              <option value="{{ p.id }}">{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <button type="submit" id="btn-ingest" class="btn-accent" style="width:100%;">
+            Ingest Traffic into Project
+          </button>
+        </form>
+
+        <div id="ingest-feedback" style="display:none;margin-top:12px;font-size:12px;"></div>
+      </div>
+    </div>
+
+    <!-- Ingest History Table -->
+    <div class="ai-card" style="margin-top:20px;">
+      <h3 class="card-title">Recent Ingestion Log</h3>
+      <p class="card-desc">Domains and request volumes synchronized from Burp Suite into local workspace targets.</p>
+
+      <div class="table-wrap">
+        <table class="ai-table">
+          <thead>
+            <tr>
+              <th>DOMAIN</th>
+              <th>PROJECT</th>
+              <th>REQUESTS INGESTED</th>
+              <th>UNIQUE ENDPOINTS</th>
+              <th>LAST SYNC</th>
+              <th style="text-align:right;width:120px;">ACTION</th>
+            </tr>
+          </thead>
+          <tbody id="ingests-tbody">
+            {% if burp_ingests %}
+              {% for b in burp_ingests %}
+              <tr>
+                <td><code>{{ b.domain }}</code></td>
+                <td><a href="/projects/{{ b.project_id }}" style="color:#f1f5f9;text-decoration:none;">{{ b.project_name }}</a></td>
+                <td><span class="badge">{{ b.request_count }}</span></td>
+                <td><span class="badge badge-accent">{{ b.unique_endpoints }}</span></td>
+                <td style="color:var(--text-dim);font-size:11px;">{{ b.synced_at }}</td>
+                <td style="text-align:right;white-space:nowrap;">
+                  {% if b.target_id %}
+                  <a href="/targets/{{ b.target_id }}" class="btn-mini" style="text-decoration:none;margin-right:4px;">View Assets ↗</a>
+                  {% else %}
+                  <a href="/projects/{{ b.project_id }}" class="btn-mini" style="text-decoration:none;margin-right:4px;">Open Project ↗</a>
+                  {% endif %}
+                  <button class="btn-chat-mini" onclick="openItemChat({id:'ingest_{{ b.domain }}', type:'Burp Ingest Traffic', title:'{{ b.domain }}', subtitle:'{{ b.request_count }} reqs / {{ b.unique_endpoints }} endpoints', data:{domain:'{{ b.domain }}', project:'{{ b.project_name }}', requests:{{ b.request_count }}, endpoints:{{ b.unique_endpoints }}, synced_at:'{{ b.synced_at }}'}})">&#x1F4AC; Chat</button>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="6" class="empty-table-cell">No traffic ingested yet. Enter a domain above to pull Burp data into your projects.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- TAB 3: COMPASS AI EXPLAINER -->
+  <!-- ==================================================================== -->
+  <div id="pane-compass" class="ai-tab-pane" style="display:none;">
+    <!-- Single Domain Input -->
+    <div class="ai-card workflow-card">
+      <div class="workflow-header">
+        <div>
+          <h3 class="card-title">Compass Attack Surface Triage</h3>
+          <p class="card-desc">Retrieves all endpoints for a domain from Burp (history + sitemap), dedupes them, and ranks vulnerability likelihood.</p>
+        </div>
+        <span class="badge badge-accent">AI Risk Prioritization</span>
+      </div>
+
+      <form id="compass-form" onsubmit="executeTab3Compass(event)">
+        <div class="input-action-row">
+          <div class="input-wrap">
+            <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+            <input type="text" id="tab3-domain" placeholder="Target Domain (e.g. hubstaff.com)" required autocomplete="off">
+          </div>
+          <button type="submit" id="btn-tab3-compass" class="btn-accent">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+            Compass
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Compass Loading State -->
+    <div id="tab3-progress" class="ai-progress-card" style="display:none;">
+      <div class="spinner-ring"></div>
+      <div>
+        <div class="progress-title">Ranking Endpoints with AI...</div>
+        <div class="progress-sub">Extracting parameters, analyzing state transitions, and triaging risk scores...</div>
+      </div>
+    </div>
+
+    <!-- Compass Results -->
+    <div id="tab3-results" style="display:none;margin-top:20px;">
+      <div class="controls-bar">
+        <div class="filter-chips">
+          <button class="chip active" onclick="filterCompassRisk('ALL', this)">All</button>
+          <button class="chip" onclick="filterCompassRisk('HIGH', this)">High Risk</button>
+          <button class="chip" onclick="filterCompassRisk('MEDIUM', this)">Medium Risk</button>
+          <button class="chip" onclick="filterCompassRisk('LOW', this)">Low Risk</button>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="compass-search" placeholder="Search endpoint or issue..." oninput="filterCompassSearch(this.value)" class="search-mini">
+          <button onclick="copyCompassEndpoints()" class="btn-mini" title="Copy Endpoint List">Copy</button>
+          <button onclick="exportCompassJSON()" class="btn-mini" title="Export JSON">Export</button>
+        </div>
+      </div>
+
+      <div class="ai-card" style="margin-top:12px;">
+        <div class="table-wrap">
+          <table class="ai-table" id="compass-table">
+            <thead>
+              <tr>
+                <th style="width:75px;">METHOD</th>
+                <th>ENDPOINT</th>
+                <th>PARAMETERS</th>
+                <th>SUSPECTED ISSUE</th>
+                <th style="width:85px;">RISK</th>
+                <th>WHY</th>
+                <th style="text-align:right;width:95px;">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="tab3-endpoints-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- TAB 4: AI AUDIT ARCHIVE -->
+  <!-- ==================================================================== -->
+  <div id="pane-archive" class="ai-tab-pane" style="display:none;">
+    <div class="ai-card">
+      <div class="archive-header-row">
+        <div>
+          <h3 class="card-title">Historical AI Analyses</h3>
+          <p class="card-desc">Previous JavaScript static inspections and Compass endpoint triage sessions.</p>
+        </div>
+        <input type="text" id="archive-search-input" placeholder="Search by domain or type..." oninput="filterArchive(this.value)" class="search-mini" style="max-width:260px;">
+      </div>
+
+      <div class="table-wrap">
+        <table class="ai-table" id="archive-table">
+          <thead>
+            <tr>
+              <th style="width:65px;">ID</th>
+              <th>TARGET DOMAIN</th>
+              <th style="width:130px;">TYPE</th>
+              <th>SUMMARY</th>
+              <th style="width:150px;">TIMESTAMP</th>
+              <th style="text-align:right;width:190px;">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="archive-tbody">
+            {% if recent_runs %}
+              {% for r in recent_runs %}
+              <tr data-domain="{{ r.target|lower }}" data-type="{{ r.source_type|lower }}" data-summary="{{ r.summary|lower }}">
+                <td><code>#{{ r.id }}</code></td>
+                <td><b style="color:var(--text-bright);">{{ r.target }}</b></td>
+                <td>
+                  {% if r.source_type == 'js_analysis' %}
+                  <span class="badge badge-accent">JS Analysis</span>
+                  {% elif r.source_type == 'compass_explainer' %}
+                  <span class="badge" style="background:rgba(255,170,0,0.15);color:#ffaa00;">Compass Triage</span>
+                  {% else %}
+                  <span class="badge">{{ r.source_type }}</span>
+                  {% endif %}
+                </td>
+                <td style="color:var(--text-dim);font-size:11px;max-width:380px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  {{ r.summary }}
+                </td>
+                <td style="color:var(--text-dim);font-size:11px;">{{ r.created_at }}</td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <button onclick='reopenHistoricRun({{ r.source_type|tojson|safe }}, {{ r.data|tojson|safe }})' class="btn-mini" style="margin-right:4px;">Reopen ↗</button>
+                  <button class="btn-chat-mini" style="margin-right:4px;" onclick="openItemChat({id:'arch_run_{{ r.id }}', type:'Historical Analysis', title:'{{ r.target }} ({{ r.source_type }})', subtitle:'{{ r.created_at }}', data:{id:{{ r.id }}, target:'{{ r.target }}', type:'{{ r.source_type }}', summary:{{ r.summary|tojson|safe }}, created_at:'{{ r.created_at }}'}})">&#x1F4AC; Chat</button>
+                  <a href="/ai/runs/{{ r.id }}/export" class="btn-mini" style="margin-right:4px;text-decoration:none;">Export</a>
+                  <button onclick="deleteRunRow({{ r.id }}, this)" class="btn-mini btn-mini-danger">Delete</button>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="6" class="empty-table-cell">No analysis runs stored in history yet.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- TAB 5: AI & MCP SETTINGS -->
+  <!-- ==================================================================== -->
+  <div id="pane-settings" class="ai-tab-pane" style="display:none;">
+    <div class="ai-card settings-card">
+      <h3 class="card-title">AI & MCP Configuration</h3>
+      <p class="card-desc">Configure your Google Gemini LLM API credentials and local Burp Suite MCP endpoint.</p>
+
+      <form action="/ai/save-settings" method="POST">
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="field-label">Google Gemini API Key</label>
+          <input type="password" name="gemini_api_key" placeholder="{% if has_gemini_key %}{{ gemini_key_masked }}{% else %}Paste Gemini API Key from Google AI Studio{% endif %}" autocomplete="off">
+        </div>
+
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="field-label">Gemini Model</label>
+          <select name="gemini_model">
+            <option value="gemini-3.1-flash-lite" {% if gemini_model == 'gemini-3.1-flash-lite' %}selected{% endif %}>gemini-3.1-flash-lite (Active & Fast, Recommended)</option>
+            <option value="gemini-3.8-flash" {% if gemini_model == 'gemini-3.8-flash' %}selected{% endif %}>gemini-3.8-flash (Latest Flash)</option>
+            <option value="gemini-2.5-pro" {% if gemini_model == 'gemini-2.5-pro' %}selected{% endif %}>gemini-2.5-pro (Deep Reasoning)</option>
+            <option value="gemini-2.5-flash" {% if gemini_model == 'gemini-2.5-flash' %}selected{% endif %}>gemini-2.5-flash (Standard)</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="field-label">Burp Suite MCP Server URL</label>
+          <input type="text" name="burp_api_url" value="{{ burp_url }}" placeholder="http://127.0.0.1:9876">
+        </div>
+
+        <div class="form-group" style="margin-bottom:18px;">
+          <label class="field-label">Burp Suite Auth Token (Optional)</label>
+          <input type="password" name="burp_api_key" value="{{ burp_key }}" placeholder="Leave blank if Burp MCP has no auth token">
+        </div>
+
+        <div class="form-group" style="margin-bottom:20px;">
+          <label class="check-inline">
+            <input type="checkbox" name="offline_heuristic_mode" value="1" {% if offline_mode %}checked{% endif %}>
+            <span><b>Offline Heuristic Mode</b> (Force local AST/regex engine without sending prompts to LLM)</span>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:10px;">
+          <button type="submit" class="btn-accent">Save Settings</button>
+          <button type="button" onclick="checkBurpStatus(true)" class="btn-outline">Test Burp Connection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- TAB 6: AI AUTO-TESTER                                                -->
+  <!-- ==================================================================== -->
+  <div id="pane-autotest" class="ai-tab-pane" style="display:none;">
+
+    <!-- Warning banner -->
+    <div style="background:rgba(255,170,0,0.08);border:1px solid rgba(255,170,0,0.3);border-radius:8px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:12px;">
+      <span style="font-size:18px;">&#x26A0;&#xFE0F;</span>
+      <span style="font-size:12px;color:#fbbf24;"><b>Authorized Testing Only.</b> The AI Auto-Tester sends real HTTP requests through your Burp Suite proxy. Only test targets you are explicitly authorized to assess.</span>
+    </div>
+
+    <!-- Input card -->
+    <div class="ai-card" style="margin-bottom:20px;">
+      <h3 class="card-title">&#x1F916; AI Auto-Tester</h3>
+      <p class="card-desc">Provide a domain or URL. The AI will run reconnaissance via Burp MCP, generate test cases with Gemini, execute active probes, and report all findings.</p>
+      <div class="input-action-row" style="margin-top:16px;">
+        <div class="input-wrap">
+          <input type="text" id="autotest-target" placeholder="e.g. aloo-47952.zendesk.com or https://api.example.com"
+                 style="width:100%;background:#080c14;border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#f1f5f9;font-size:13px;padding:10px 14px;outline:none;"
+                 onkeydown="if(event.key==='Enter')executeAutoTest()">
+        </div>
+        <button id="autotest-run-btn" onclick="executeAutoTest()" class="btn-accent" style="white-space:nowrap;min-width:160px;">
+          &#x25B6; Run AI Test
+        </button>
+      </div>
+    </div>
+
+    <!-- Phase progress bar -->
+    <div id="autotest-phases" class="ai-card" style="display:none;margin-bottom:20px;padding:14px 20px;">
+      <div style="display:flex;gap:0;align-items:center;justify-content:space-between;">
+        <div class="phase-step" id="phase-recon">&#x1F50D; Recon</div>
+        <div class="phase-arrow">&#x2192;</div>
+        <div class="phase-step" id="phase-plan">&#x1F9E0; AI Plan</div>
+        <div class="phase-arrow">&#x2192;</div>
+        <div class="phase-step" id="phase-test">&#x1F528; Test</div>
+        <div class="phase-arrow">&#x2192;</div>
+        <div class="phase-step" id="phase-oob">&#x1F4E1; OOB/SSRF</div>
+        <div class="phase-arrow">&#x2192;</div>
+        <div class="phase-step" id="phase-report">&#x1F4CB; Report</div>
+      </div>
+    </div>
+
+    <!-- Results area -->
+    <div id="autotest-results" style="display:none;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+        <!-- Activity Log -->
+        <div class="ai-card" style="max-height:520px;display:flex;flex-direction:column;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h4 class="card-title" style="margin:0;">&#x1F4CB; Activity Log</h4>
+            <span id="autotest-status-badge" class="badge badge-accent" style="font-size:10px;">RUNNING</span>
+          </div>
+          <div id="autotest-log" style="flex:1;overflow-y:auto;font-family:var(--mono);font-size:11px;line-height:1.7;color:#94a3b8;background:#080c14;border:1px solid rgba(255,255,255,0.06);border-radius:6px;padding:10px;">
+            <span style="color:#475569;">Waiting for test to start&#x2026;</span>
+          </div>
+        </div>
+
+        <!-- Findings Table -->
+        <div class="ai-card" style="max-height:520px;display:flex;flex-direction:column;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h4 class="card-title" style="margin:0;">&#x1F534; Findings</h4>
+            <span id="autotest-finding-count" class="badge badge-accent" style="font-size:10px;">0 found</span>
+          </div>
+          <div style="flex:1;overflow-y:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:11px;">
+              <thead>
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.08);">
+                  <th style="text-align:left;padding:6px 8px;color:#64748b;font-weight:600;white-space:nowrap;">SEV</th>
+                  <th style="text-align:left;padding:6px 8px;color:#64748b;font-weight:600;">TITLE</th>
+                  <th style="text-align:left;padding:6px 8px;color:#64748b;font-weight:600;">ENDPOINT</th>
+                  <th style="text-align:left;padding:6px 8px;color:#64748b;font-weight:600;white-space:nowrap;width:130px;">AI COPILOT</th>
+                </tr>
+              </thead>
+              <tbody id="autotest-findings-tbody">
+                <tr id="autotest-empty-findings">
+                  <td colspan="4" style="text-align:center;padding:28px;color:#475569;">No findings yet &#x2014; test is running&#x2026;</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- AI Explain Finding modal -->
+    <div id="explain-finding-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:10000;align-items:center;justify-content:center;" onclick="closeExplainFindingModal(event)">
+      <div style="background:#0d1524;border:1px solid rgba(0,255,136,0.2);border-radius:12px;max-width:700px;width:92%;max-height:88vh;overflow-y:auto;padding:26px;" onclick="event.stopPropagation()">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+          <div>
+            <span style="font-size:11px;color:#00ff88;font-weight:700;letter-spacing:0.5px;">&#x1F9E0; AI EXPLANATION</span>
+            <h3 id="efm-title" style="margin:5px 0 0;font-size:15px;color:#f1f5f9;"></h3>
+          </div>
+          <button onclick="closeExplainFindingModal()" style="background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;padding:0 4px;">&#x00D7;</button>
+        </div>
+        <div id="efm-loading" style="text-align:center;padding:28px;">
+          <div style="width:28px;height:28px;border:3px solid rgba(0,255,136,0.2);border-top-color:#00ff88;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 12px;"></div>
+          <div style="color:#64748b;font-size:12px;">Asking Gemini to explain this finding&#x2026;</div>
+        </div>
+        <div id="efm-content" style="display:none;font-size:13px;color:#cbd5e1;line-height:1.75;"></div>
+        <div id="efm-error" style="display:none;color:#f87171;font-size:12px;padding:12px;background:rgba(248,113,113,0.08);border-radius:6px;border:1px solid rgba(248,113,113,0.2);"></div>
+      </div>
+    </div>
+
+    <!-- Finding detail modal -->
+    <div id="finding-detail-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;align-items:center;justify-content:center;" onclick="closeFindingModal(event)">
+      <div style="background:#0d1524;border:1px solid rgba(255,255,255,0.1);border-radius:12px;max-width:680px;width:90%;max-height:85vh;overflow-y:auto;padding:24px;" onclick="event.stopPropagation()">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+          <div>
+            <span id="fd-severity-badge" class="badge badge-danger" style="font-size:11px;"></span>
+            <h3 id="fd-title" style="margin:6px 0 0;font-size:16px;color:#f1f5f9;"></h3>
+          </div>
+          <button onclick="closeFindingModal()" style="background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;">&#x00D7;</button>
+        </div>
+        <div style="margin-bottom:12px;">
+          <span style="color:#64748b;font-size:11px;">ENDPOINT</span>
+          <div id="fd-endpoint" style="font-family:var(--mono);font-size:12px;color:#00ff88;margin-top:4px;"></div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <span style="color:#64748b;font-size:11px;">DESCRIPTION</span>
+          <div id="fd-description" style="font-size:13px;color:#cbd5e1;margin-top:4px;line-height:1.6;"></div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <span style="color:#64748b;font-size:11px;">EVIDENCE</span>
+          <pre id="fd-evidence" style="background:#080c14;border:1px solid rgba(255,255,255,0.08);border-radius:4px;padding:10px;font-size:11px;color:#f97316;margin-top:4px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;"></pre>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);">
+          <span id="fd-cwe" style="font-size:11px;color:#64748b;"></span>
+          <button id="fd-modal-chat-btn" class="btn-chat-mini" style="font-size:12px;padding:6px 14px;">&#x1F4AC; Open AI Chat for Finding</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Slide-over / Modal Detail Drawer for Tab 3 "Explain" -->
+<div id="explain-modal" class="modal-overlay" style="display:none;" onclick="closeExplainModal(event)">
+  <div class="modal-dialog" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <span id="explain-badge-risk" class="badge badge-accent">HIGH RISK</span>
+        <h3 id="explain-modal-title" style="margin:4px 0 0;font-size:16px;color:#f1f5f9;"></h3>
+      </div>
+      <button onclick="closeExplainModal()" class="modal-close-btn">&times;</button>
+    </div>
+    <div class="modal-body" id="explain-modal-content">
+      <div class="spinner-ring" style="margin:30px auto;"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+/* -------------------------------------------------------------------------
+   RECONFORGE AI COPILOT V2 - FOCUSED WORKFLOW STYLES
+   Accent Color: Cyber Green #00ff88
+   ------------------------------------------------------------------------- */
+.ai-container {
+  max-width: 1300px;
+  margin: 0 auto;
+}
+
+.ai-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.ai-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #f1f5f9;
+  letter-spacing: -0.3px;
+  margin: 0;
+}
+
+.ai-subtitle {
+  font-size: 13px;
+  color: #94a3b8;
+  margin: 4px 0 0;
+}
+
+.ai-status-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.burp-status-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+  transition: all 0.2s ease;
+}
+
+.burp-status-pill.online {
+  background: rgba(0, 255, 136, 0.1);
+  border-color: rgba(0, 255, 136, 0.35);
+  color: #00ff88;
+}
+
+.burp-status-pill.offline {
+  background: rgba(255, 68, 68, 0.1);
+  border-color: rgba(255, 68, 68, 0.35);
+  color: #ff5555;
+}
+
+.status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.btn-refresh {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-refresh:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+}
+
+.burp-offline-alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(255, 68, 68, 0.12);
+  border: 1px solid rgba(255, 68, 68, 0.35);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  color: #ff8888;
+}
+
+.alert-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.alert-content strong {
+  display: block;
+  font-size: 13px;
+  color: #ff5555;
+}
+
+.alert-content span {
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.btn-recheck {
+  background: #ff5555;
+  color: #0d1117;
+  border: none;
+  border-radius: 4px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Tabs */
+.ai-tabs-bar {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 22px;
+  padding-bottom: 6px;
+  overflow-x: auto;
+}
+
+.ai-tab-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 18px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.ai-tab-btn:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ai-tab-btn.active {
+  color: #00ff88;
+  background: rgba(0, 255, 136, 0.08);
+  border-color: rgba(0, 255, 136, 0.28);
+}
+
+/* Cards */
+.ai-card {
+  background: #0d1524;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.workflow-card {
+  border-left: 3px solid #00ff88;
+}
+
+.settings-card {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.workflow-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f1f5f9;
+  margin: 0;
+}
+
+.card-desc {
+  font-size: 12px;
+  color: #94a3b8;
+  margin: 4px 0 0;
+}
+
+.input-action-row {
+  display: flex;
+  gap: 10px;
+}
+
+.input-wrap {
+  position: relative;
+  flex: 1;
+}
+
+.input-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #64748b;
+}
+
+.input-wrap input {
+  width: 100%;
+  background: #080c14;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+  border-radius: 6px;
+  padding: 11px 14px 11px 40px;
+  font-size: 13px;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.input-wrap input:focus {
+  border-color: #00ff88;
+  box-shadow: 0 0 0 2px rgba(0, 255, 136, 0.15);
+}
+
+.btn-accent {
+  background: #00ff88;
+  color: #070e17;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 11px 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: #00e67a;
+  box-shadow: 0 0 14px rgba(0, 255, 136, 0.35);
+}
+
+.btn-accent:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 9px 18px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-outline:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: #00ff88;
+  color: #00ff88;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+}
+
+.badge-accent {
+  background: rgba(0, 255, 136, 0.12);
+  color: #00ff88;
+  border: 1px solid rgba(0, 255, 136, 0.3);
+}
+
+.badge-warn {
+  background: rgba(255, 170, 0, 0.12);
+  color: #ffaa00;
+  border: 1px solid rgba(255, 170, 0, 0.3);
+}
+
+.badge-danger {
+  background: rgba(255, 68, 68, 0.12);
+  color: #ff5555;
+  border: 1px solid rgba(255, 68, 68, 0.3);
+}
+
+/* Progress card */
+.ai-progress-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #0d1524;
+  border: 1px solid rgba(0, 255, 136, 0.25);
+  border-radius: 8px;
+  padding: 24px;
+  margin-top: 20px;
+}
+
+.spinner-ring {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(0, 255, 136, 0.2);
+  border-top-color: #00ff88;
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.progress-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #00ff88;
+}
+
+.progress-sub {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 3px;
+}
+
+/* Empty State */
+.ai-empty-state {
+  text-align: center;
+  padding: 50px 20px;
+  background: #0d1524;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  margin-top: 20px;
+}
+
+.empty-icon {
+  font-size: 32px;
+  margin-bottom: 10px;
+  opacity: 0.6;
+}
+
+.ai-empty-state h4 {
+  font-size: 15px;
+  color: #f1f5f9;
+  margin: 0;
+}
+
+.ai-empty-state p {
+  font-size: 12px;
+  color: #94a3b8;
+  max-width: 460px;
+  margin: 6px auto 0;
+}
+
+/* Summary Card */
+.results-summary-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #0d1524;
+  border: 1px solid rgba(0, 255, 136, 0.3);
+  border-left: 4px solid #00ff88;
+  border-radius: 8px;
+  padding: 16px 20px;
+}
+
+.summary-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: #00ff88;
+}
+
+.summary-text {
+  font-size: 13px;
+  color: #f1f5f9;
+  margin-top: 3px;
+}
+
+.summary-badges {
+  display: flex;
+  gap: 8px;
+}
+
+/* Section headers */
+.section-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f1f5f9;
+  margin: 0;
+}
+
+.section-desc {
+  font-size: 11px;
+  color: #94a3b8;
+  margin: 2px 0 0;
+}
+
+/* Tables */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.ai-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.ai-table th {
+  text-align: left;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #64748b;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ai-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  vertical-align: middle;
+}
+
+.ai-table tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.empty-table-cell {
+  text-align: center;
+  padding: 30px !important;
+  color: #64748b;
+}
+
+/* Findings Cards Grid */
+.findings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.finding-card {
+  background: #090e17;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+
+.finding-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.finding-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: #f1f5f9;
+}
+
+.finding-code {
+  background: #05080f;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #00ff88;
+  overflow-x: auto;
+  margin: 6px 0;
+}
+
+.finding-exp {
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+.finding-src {
+  font-size: 10px;
+  color: #64748b;
+  font-family: var(--mono);
+}
+
+/* Tags Cluster */
+.tags-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.param-pill {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.param-pill:hover {
+  background: rgba(0, 255, 136, 0.1);
+  border-color: #00ff88;
+  color: #00ff88;
+}
+
+/* Two col grid for Tab 2 */
+.two-col-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.meta-label {
+  color: #64748b;
+}
+
+.meta-val {
+  color: #f1f5f9;
+  font-weight: 600;
+  font-family: var(--mono);
+}
+
+.field-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+/* Tab 3 Controls */
+.controls-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.filter-chips {
+  display: flex;
+  gap: 6px;
+}
+
+.chip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.chip:hover {
+  color: #f1f5f9;
+}
+
+.chip.active {
+  background: rgba(0, 255, 136, 0.1);
+  border-color: #00ff88;
+  color: #00ff88;
+}
+
+.search-mini {
+  background: #080c14;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 11px;
+  outline: none;
+}
+
+.search-mini:focus {
+  border-color: #00ff88;
+}
+
+.btn-mini {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-mini:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #00ff88;
+  border-color: #00ff88;
+}
+
+.btn-mini-danger {
+  color: #ff5555;
+}
+
+.btn-mini-danger:hover {
+  background: rgba(255, 68, 68, 0.1);
+  border-color: #ff5555;
+  color: #ff5555;
+}
+
+.archive-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+/* Modal Drawer */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.modal-dialog {
+  width: 100%;
+  max-width: 650px;
+  height: 100%;
+  background: #0d1524;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 24px;
+  overflow-y: auto;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.modal-close-btn {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 24px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.modal-close-btn:hover {
+  color: #f1f5f9;
+}
+
+.modal-body {
+  padding-top: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+
+.modal-body h4 {
+  color: #00ff88;
+  margin: 18px 0 8px;
+}
+
+.modal-body pre {
+  background: #080c14;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  padding: 12px;
+  color: #00ff88;
+  font-family: var(--mono);
+  font-size: 11px;
+  overflow-x: auto;
+}
+
+.check-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+/* Auto-Tester Phase Steps */
+.phase-step {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.03);
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+.phase-step.active {
+  color: #00ff88;
+  border-color: rgba(0,255,136,0.4);
+  background: rgba(0,255,136,0.08);
+  box-shadow: 0 0 10px rgba(0,255,136,0.15);
+}
+.phase-step.done {
+  color: #22c55e;
+  border-color: rgba(34,197,94,0.3);
+  background: rgba(34,197,94,0.06);
+}
+.phase-arrow {
+  color: #334155;
+  font-size: 14px;
+  padding: 0 4px;
+}
+.log-info    { color: #94a3b8; }
+.log-success { color: #00ff88; }
+.log-warning { color: #fbbf24; }
+.log-error   { color: #f87171; }
+.log-test    { color: #60a5fa; }
+.badge-success { background:rgba(34,197,94,0.15);color:#22c55e;border:1px solid rgba(34,197,94,0.3); }
+.badge-warn    { background:rgba(251,191,36,0.15);color:#fbbf24;border:1px solid rgba(251,191,36,0.3); }
+.btn-explain {
+  background: rgba(0,255,136,0.08);
+  border: 1px solid rgba(0,255,136,0.25);
+  color: #00ff88;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.btn-explain:hover { background: rgba(0,255,136,0.18); border-color: rgba(0,255,136,0.5); }
+.btn-explain:disabled { opacity: 0.5; cursor: not-allowed; }
+.efm-section { font-weight: 700; color: #00ff88; margin: 14px 0 5px; font-size: 12px;
+               text-transform: uppercase; letter-spacing: 0.5px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+<script>
+let gBurpConnected = false;
+let gTab3Endpoints = [];
+let gCurrentRiskFilter = 'ALL';
+
+// ---------------------------------------------------------------------------
+// Tab Switcher
+// ---------------------------------------------------------------------------
+function switchAITab(tabKey) {
+  const tabs = ['js', 'bridge', 'compass', 'archive', 'settings', 'autotest'];
+  tabs.forEach(k => {
+    const pane = document.getElementById('pane-' + k);
+    const btn = document.getElementById('tab-btn-' + k);
+    if (pane) pane.style.display = (k === tabKey) ? 'block' : 'none';
+    if (btn) {
+      if (k === tabKey) btn.classList.add('active');
+      else btn.classList.remove('active');
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Burp Connection Status Checker
+// ---------------------------------------------------------------------------
+async function checkBurpStatus(manualAlert = false) {
+  const pill = document.getElementById('global-burp-pill');
+  const text = document.getElementById('global-burp-text');
+  const banner = document.getElementById('burp-offline-banner');
+  const bridgeStatus = document.getElementById('bridge-status-val');
+
+  text.textContent = '{{ t('ai_burp_checking') }}';
+
+  try {
+    const res = await fetch('/ai/burp/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+
+    if (data.status === 'connected') {
+      gBurpConnected = true;
+      pill.className = 'burp-status-pill online';
+      text.textContent = 'Burp: Connected (MCP)';
+      banner.style.display = 'none';
+
+      if (bridgeStatus) {
+        bridgeStatus.textContent = 'Connected (SSE Protocol Active)';
+        bridgeStatus.style.color = '#00ff88';
+      }
+
+      setActionsEnabled(true);
+      if (manualAlert) showToast('Burp Suite MCP connection verified on port 9876!', 'success');
+    } else {
+      throw new Error(data.message || 'Burp unreachable');
+    }
+  } catch (err) {
+    gBurpConnected = false;
+    pill.className = 'burp-status-pill offline';
+    text.textContent = 'Burp: Offline';
+    banner.style.display = 'flex';
+
+    if (bridgeStatus) {
+      bridgeStatus.textContent = 'Offline (Check Port 9876)';
+      bridgeStatus.style.color = '#ff5555';
+    }
+
+    setActionsEnabled(false);
+    if (manualAlert) showToast('Could not reach Burp MCP Server on port 9876. Ensure MCP tab is Enabled in Burp.', 'error');
+  }
+}
+
+function setActionsEnabled(enabled) {
+  const btns = ['btn-tab1-analyze', 'btn-ingest', 'btn-tab3-compass'];
+  btns.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !enabled;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// TAB 1: JavaScript & Route Intelligence
+// ---------------------------------------------------------------------------
+async function executeTab1Analysis(e) {
+  e.preventDefault();
+  if (!gBurpConnected) {
+    alert('Burp Suite is disconnected. Please start Burp Suite MCP Server first.');
+    return;
+  }
+
+  const domain = document.getElementById('tab1-domain').value.trim();
+  if (!domain) return;
+
+  const progress = document.getElementById('tab1-progress');
+  const empty = document.getElementById('tab1-empty');
+  const results = document.getElementById('tab1-results');
+  const btn = document.getElementById('btn-tab1-analyze');
+
+  progress.style.display = 'flex';
+  empty.style.display = 'none';
+  results.style.display = 'none';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/ai/tab1/analyze-js', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain: domain })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showToast(data.error || 'Failed to inspect JavaScript files.', 'error');
+      return;
+    }
+
+    if (data.scripts_count === 0) {
+      empty.style.display = 'block';
+      document.getElementById('tab1-empty-desc').textContent = `No JavaScript captured in Burp for '${domain}'. Browse ${domain} through Burp proxy first.`;
+      return;
+    }
+
+    renderTab1Results(data);
+  } catch (err) {
+    showToast('Analysis error: ' + err.message, 'error');
+  } finally {
+    progress.style.display = 'none';
+    btn.disabled = !gBurpConnected;
+  }
+}
+
+function renderTab1Results(data) {
+  const results = document.getElementById('tab1-results');
+  results.style.display = 'block';
+
+  const findings = data.findings || (data.endpoints || data.dom_sinks ? data : {});
+  const endpoints = findings.endpoints || [];
+  const sinks = findings.dom_sinks || [];
+  const secrets = findings.secrets || [];
+  const params = findings.parameters || [];
+  const scriptsCount = (data.scripts_count != null) ? data.scripts_count : (data.scripts ? data.scripts.length : 1);
+
+  // Summary
+  document.getElementById('tab1-summary-text').textContent = data.summary || '';
+  document.getElementById('tab1-badge-scripts').textContent = `${scriptsCount} Scripts`;
+  document.getElementById('tab1-badge-endpoints').textContent = `${endpoints.length} Routes`;
+  document.getElementById('tab1-badge-sinks').textContent = `${sinks.length} Sinks`;
+
+  // 1. Endpoints
+  document.getElementById('tab1-endpoints-count').textContent = endpoints.length;
+  const epTbody = document.getElementById('tab1-endpoints-tbody');
+  epTbody.innerHTML = '';
+
+  if (endpoints.length === 0) {
+    epTbody.innerHTML = '<tr><td colspan="5" class="empty-table-cell">No API route patterns discovered in captured scripts.</td></tr>';
+  } else {
+    endpoints.forEach(ep => {
+      const tr = document.createElement('tr');
+      const paramsHtml = (ep.parameters && ep.parameters.length)
+        ? ep.parameters.map(p => `<span class="badge" style="margin-right:3px;">${escapeHtml(p)}</span>`).join('')
+        : '<span style="color:#64748b;">-</span>';
+
+      const fileBase = ep.source_file ? ep.source_file.split('/').pop().split('?')[0] : 'bundle.js';
+
+      tr.innerHTML = `
+        <td><span class="badge badge-accent">${escapeHtml(ep.method || 'GET')}</span></td>
+        <td><code style="color:#00ff88;font-weight:700;">${escapeHtml(ep.path)}</code></td>
+        <td>${paramsHtml}</td>
+        <td><span class="finding-src" title="${escapeHtml(ep.source_file)}">${escapeHtml(fileBase)}:L${ep.line || 1}</span></td>
+        <td style="text-align:right;white-space:nowrap;">
+          <a href="/fuzzing?url=${encodeURIComponent(ep.path)}" class="btn-mini" style="text-decoration:none;margin-right:4px;">Fuzz ↗</a>
+          <button class="btn-chat-mini" onclick="openItemChat({id:'tab1_ep_' + encodeURIComponent(ep.path), type:'API Route', title:(ep.method||'GET') + ' ' + ep.path, subtitle:fileBase, data:{method:ep.method||'GET', path:ep.path, parameters:ep.parameters||[], source_file:ep.source_file||'', line:ep.line||1}})">&#x1F4AC; Chat</button>
+        </td>
+      `;
+      epTbody.appendChild(tr);
+    });
+  }
+
+  // 2. DOM Sinks
+  document.getElementById('tab1-sinks-count').textContent = sinks.length;
+  const sinksBox = document.getElementById('tab1-sinks-container');
+  sinksBox.innerHTML = '';
+
+  if (sinks.length === 0) {
+    sinksBox.innerHTML = '<div style="color:#64748b;font-size:12px;padding:12px;">No risky execution sinks identified in this domain\'s scripts.</div>';
+  } else {
+    sinks.forEach(s => {
+      const fileBase = s.source_file ? s.source_file.split('/').pop().split('?')[0] : 'script.js';
+      const card = document.createElement('div');
+      card.className = 'finding-card';
+      card.innerHTML = `
+        <div class="finding-top">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="badge badge-${s.severity === 'HIGH' ? 'danger' : 'warn'}">${escapeHtml(s.severity)}</span>
+            <span class="finding-title">${escapeHtml(s.sink)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="finding-src">${escapeHtml(fileBase)}:L${s.line || 1}</span>
+            <button class="btn-chat-mini" onclick="openItemChat({id:'sink_' + encodeURIComponent(s.sink) + '_' + (s.line||1), type:'DOM Sink', title:s.sink, subtitle:fileBase + ':L' + (s.line||1), data:{severity:s.severity, sink:s.sink, source_file:s.source_file||'', line:s.line||1, snippet:s.snippet||'', explanation:s.explanation||''}})">&#x1F4AC; Chat</button>
+          </div>
+        </div>
+        <div class="finding-code">${escapeHtml(s.snippet || '')}</div>
+        <div class="finding-exp">${escapeHtml(s.explanation || '')}</div>
+      `;
+      sinksBox.appendChild(card);
+    });
+  }
+
+  // 3. Secrets
+  document.getElementById('tab1-secrets-count').textContent = secrets.length;
+  const secBox = document.getElementById('tab1-secrets-container');
+  secBox.innerHTML = '';
+
+  if (secrets.length === 0) {
+    secBox.innerHTML = '<div style="color:#64748b;font-size:12px;padding:12px;">No embedded API secrets or credentials detected.</div>';
+  } else {
+    secrets.forEach(sc => {
+      const fileBase = sc.source_file ? sc.source_file.split('/').pop().split('?')[0] : 'script.js';
+      const card = document.createElement('div');
+      card.className = 'finding-card';
+      card.innerHTML = `
+        <div class="finding-top">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="badge badge-danger">${escapeHtml(sc.severity)}</span>
+            <span class="finding-title">${escapeHtml(sc.category)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="finding-src">${escapeHtml(fileBase)}:L${sc.line || 1}</span>
+            <button class="btn-chat-mini" onclick="openItemChat({id:'sec_' + encodeURIComponent(sc.category) + '_' + (sc.line||1), type:'Hardcoded Secret', title:sc.category, subtitle:fileBase + ':L' + (sc.line||1), data:{severity:sc.severity, category:sc.category, source_file:sc.source_file||'', line:sc.line||1, snippet:sc.snippet||'', explanation:sc.explanation||''}})">&#x1F4AC; Chat</button>
+          </div>
+        </div>
+        <div class="finding-code">${escapeHtml(sc.snippet || '')}</div>
+        <div class="finding-exp">${escapeHtml(sc.explanation || '')}</div>
+      `;
+      secBox.appendChild(card);
+    });
+  }
+
+  // 4. Parameters
+  document.getElementById('tab1-params-count').textContent = params.length;
+  const paramBox = document.getElementById('tab1-params-container');
+  paramBox.innerHTML = '';
+
+  if (params.length === 0) {
+    paramBox.innerHTML = '<div style="color:#64748b;font-size:12px;">No dynamic parameters extracted.</div>';
+  } else {
+    params.forEach(p => {
+      const pill = document.createElement('span');
+      pill.className = 'param-pill';
+      pill.textContent = p;
+      pill.title = 'Click to copy';
+      pill.onclick = () => {
+        navigator.clipboard.writeText(p);
+        showToast(`Copied parameter '${p}' to clipboard!`, 'success');
+      };
+      paramBox.appendChild(pill);
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// TAB 2: Burp Suite Bridge & Ingest
+// ---------------------------------------------------------------------------
+async function executeTab2Ingest(e) {
+  e.preventDefault();
+  if (!gBurpConnected) {
+    alert('Burp Suite is disconnected.');
+    return;
+  }
+
+  const domain = document.getElementById('ingest-domain').value.trim();
+  const projectId = document.getElementById('ingest-project-id').value;
+  const btn = document.getElementById('btn-ingest');
+  const feedback = document.getElementById('ingest-feedback');
+
+  btn.disabled = true;
+  feedback.style.display = 'block';
+  feedback.innerHTML = '<span style="color:#00ff88;">Pulling Burp traffic via MCP and writing to project assets...</span>';
+
+  try {
+    const res = await fetch('/ai/tab2/ingest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain: domain, project_id: projectId })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      feedback.innerHTML = `<span style="color:#ff5555;">${escapeHtml(data.error || 'Ingest failed')}</span>`;
+      return;
+    }
+
+    feedback.innerHTML = `
+      <span style="color:#00ff88;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <span>✓ Synchronized <b>${data.request_count}</b> requests (${data.unique_hosts} hosts, ${data.unique_endpoints} endpoints) into <b>${escapeHtml(data.project_name)}</b>!</span>
+        <a href="/targets/${data.target_id || ''}" class="btn-mini" style="text-decoration:none;background:#00ff88;color:#070e17;font-weight:700;">View Ingested Assets (${data.unique_endpoints}) ↗</a>
+      </span>
+    `;
+
+    // Remove empty-state placeholder row if present
+    const tbody = document.getElementById('ingests-tbody');
+    const emptyRow = tbody.querySelector('.empty-table-cell');
+    if (emptyRow) emptyRow.closest('tr').remove();
+
+    // Append to table immediately
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><code>${escapeHtml(data.domain)}</code></td>
+      <td><a href="/projects/${data.project_id || projectId}" style="color:#f1f5f9;text-decoration:none;">${escapeHtml(data.project_name || ('Project #' + projectId))}</a></td>
+      <td><span class="badge">${data.request_count}</span></td>
+      <td><span class="badge badge-accent">${data.unique_endpoints}</span></td>
+      <td style="color:var(--text-dim);font-size:11px;">${data.synced_at}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <a href="/targets/${data.target_id || ''}" class="btn-mini" style="text-decoration:none;margin-right:4px;">View Assets ↗</a>
+        <button class="btn-chat-mini" onclick="openItemChat({id:'ingest_' + encodeURIComponent(data.domain), type:'Burp Ingest Traffic', title:data.domain, subtitle:data.request_count + ' reqs', data:{domain:data.domain, requests:data.request_count, endpoints:data.unique_endpoints, synced_at:data.synced_at}})">&#x1F4AC; Chat</button>
+      </td>
+    `;
+    tbody.prepend(tr);
+  } catch (err) {
+    feedback.innerHTML = `<span style="color:#ff5555;">Error: ${err.message}</span>`;
+  } finally {
+    btn.disabled = !gBurpConnected;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// TAB 3: Compass AI Explainer
+// ---------------------------------------------------------------------------
+async function executeTab3Compass(e) {
+  e.preventDefault();
+  if (!gBurpConnected) {
+    showToast('Burp Suite is disconnected. Please start Burp Suite MCP Server first.', 'error');
+    return;
+  }
+
+  const domain = document.getElementById('tab3-domain').value.trim();
+  if (!domain) return;
+
+  const progress = document.getElementById('tab3-progress');
+  const results = document.getElementById('tab3-results');
+  const btn = document.getElementById('btn-tab3-compass');
+
+  progress.style.display = 'flex';
+  results.style.display = 'none';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/ai/tab3/compass-endpoints', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain: domain })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showToast(data.error || 'Compass triage failed.', 'error');
+      return;
+    }
+
+    gTab3Endpoints = data.endpoints || [];
+    renderCompassTable(gTab3Endpoints);
+    results.style.display = 'block';
+  } catch (err) {
+    showToast('Compass error: ' + err.message, 'error');
+  } finally {
+    progress.style.display = 'none';
+    btn.disabled = !gBurpConnected;
+  }
+}
+
+function renderCompassTable(endpoints) {
+  const tbody = document.getElementById('tab3-endpoints-tbody');
+  tbody.innerHTML = '';
+
+  if (!endpoints || endpoints.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty-table-cell">No endpoints captured in Burp for this domain.</td></tr>';
+    return;
+  }
+
+  endpoints.forEach((ep, idx) => {
+    const tr = document.createElement('tr');
+    tr.dataset.risk = ep.risk_score || 'LOW';
+    tr.dataset.search = `${ep.method} ${ep.endpoint} ${ep.suspected_issue} ${(ep.parameters || []).join(' ')}`.toLowerCase();
+
+    let riskBadge = '<span class="badge">LOW</span>';
+    if (ep.risk_score === 'HIGH') riskBadge = '<span class="badge badge-danger">HIGH</span>';
+    else if (ep.risk_score === 'MEDIUM') riskBadge = '<span class="badge badge-warn">MEDIUM</span>';
+
+    const paramsStr = (ep.parameters && ep.parameters.length) ? ep.parameters.join(', ') : '-';
+
+    tr.innerHTML = `
+      <td><span class="badge badge-accent">${escapeHtml(ep.method || 'GET')}</span></td>
+      <td><code style="color:#f1f5f9;font-weight:600;">${escapeHtml(ep.endpoint)}</code></td>
+      <td style="color:#94a3b8;font-size:11px;">${escapeHtml(paramsStr)}</td>
+      <td><span class="badge" style="background:rgba(255,255,255,0.06);color:#00ff88;">${escapeHtml(ep.suspected_issue || 'API')}</span></td>
+      <td>${riskBadge}</td>
+      <td style="font-size:11px;color:#94a3b8;max-width:280px;line-height:1.4;">${escapeHtml(ep.why || '')}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button onclick="openExplainModal(${idx})" class="btn-mini" style="margin-right:4px;">Explain</button>
+        <button class="btn-chat-mini" onclick="openItemChat({id:'compass_ep_' + idx, type:'Compass Endpoint', title:(ep.method||'GET') + ' ' + ep.endpoint, subtitle:'Risk: ' + (ep.risk_score||'INFO'), data:{method:ep.method||'GET', endpoint:ep.endpoint, parameters:ep.parameters||[], risk:ep.risk_score||'', suspected_issue:ep.suspected_issue||'', why:ep.why||''}})">&#x1F4AC; Chat</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function filterCompassRisk(risk, btn) {
+  gCurrentRiskFilter = risk;
+  document.querySelectorAll('.filter-chips .chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  applyCompassFilters();
+}
+
+function filterCompassSearch(term) {
+  applyCompassFilters();
+}
+
+function applyCompassFilters() {
+  const searchTerm = (document.getElementById('compass-search').value || '').toLowerCase().trim();
+  const rows = document.querySelectorAll('#tab3-endpoints-tbody tr');
+
+  rows.forEach(r => {
+    const risk = r.dataset.risk;
+    const searchData = r.dataset.search || '';
+
+    const matchRisk = (gCurrentRiskFilter === 'ALL' || risk === gCurrentRiskFilter);
+    const matchSearch = (!searchTerm || searchData.includes(searchTerm));
+
+    r.style.display = (matchRisk && matchSearch) ? '' : 'none';
+  });
+}
+
+async function openExplainModal(idx) {
+  const ep = gTab3Endpoints[idx];
+  if (!ep) return;
+
+  const modal = document.getElementById('explain-modal');
+  const title = document.getElementById('explain-modal-title');
+  const badge = document.getElementById('explain-badge-risk');
+  const content = document.getElementById('explain-modal-content');
+
+  title.textContent = `${ep.method} ${ep.endpoint}`;
+  badge.textContent = `${ep.risk_score} RISK · ${ep.suspected_issue}`;
+  badge.className = `badge badge-${ep.risk_score === 'HIGH' ? 'danger' : (ep.risk_score === 'MEDIUM' ? 'warn' : 'accent')}`;
+  content.innerHTML = '<div class="spinner-ring" style="margin:40px auto;"></div>';
+  modal.style.display = 'flex';
+
+  try {
+    const res = await fetch('/ai/tab3/explain-endpoint', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint_data: ep })
+    });
+    const data = await res.json();
+    content.innerHTML = renderMarkdownSimple(data.advisory || 'No advisory text generated.');
+  } catch (err) {
+    content.innerHTML = `<div style="color:#ff5555;">Failed to generate advisory: ${err.message}</div>`;
+  }
+}
+
+function closeExplainModal(e) {
+  document.getElementById('explain-modal').style.display = 'none';
+}
+
+function copyCompassEndpoints() {
+  if (!gTab3Endpoints.length) return;
+  const lines = gTab3Endpoints.map(e => `${e.method} ${e.endpoint} [${e.suspected_issue}] (Risk: ${e.risk_score})`);
+  navigator.clipboard.writeText(lines.join('\n'));
+  showToast(`Copied ${gTab3Endpoints.length} endpoints to clipboard!`, 'success');
+}
+
+function exportCompassJSON() {
+  if (!gTab3Endpoints.length) return;
+  const domain = (document.getElementById('tab3-domain').value || 'target').trim().replace(/[^a-zA-Z0-9_\-\.]/g, '_');
+  const blob = new Blob([JSON.stringify(gTab3Endpoints, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `reconforge_compass_${domain}.json`;
+  a.click();
+}
+
+// ---------------------------------------------------------------------------
+// TAB 4: Audit Archive
+// ---------------------------------------------------------------------------
+function reopenHistoricRun(sourceType, data) {
+  if (!data) return;
+  if (sourceType === 'js_analysis') {
+    switchAITab('js');
+    document.getElementById('tab1-domain').value = data.domain || '';
+    renderTab1Results(data);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (sourceType === 'compass_explainer') {
+    switchAITab('compass');
+    document.getElementById('tab3-domain').value = data.domain || '';
+    gTab3Endpoints = data.endpoints || [];
+    renderCompassTable(gTab3Endpoints);
+    document.getElementById('tab3-results').style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+async function deleteRunRow(id, btn) {
+  if (!confirm(`Delete analysis run #${id}?`)) return;
+  try {
+    const res = await fetch(`/ai/runs/${id}/delete`, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    if (res.ok) {
+      const row = btn.closest('tr');
+      if (row) row.remove();
+      showToast('Run deleted from archive.', 'success');
+    }
+  } catch (err) {
+    alert('Failed to delete run: ' + err.message);
+  }
+}
+
+function filterArchive(term) {
+  const q = term.toLowerCase().trim();
+  const rows = document.querySelectorAll('#archive-tbody tr');
+  rows.forEach(r => {
+    if (!r.dataset.domain) return;
+    const d = r.dataset.domain;
+    const t = r.dataset.type;
+    const s = r.dataset.summary;
+    const match = (!q || d.includes(q) || t.includes(q) || s.includes(q));
+    r.style.display = match ? '' : 'none';
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Helper Utilities
+// ---------------------------------------------------------------------------
+function showToast(msg, type = 'info') {
+  const wrap = document.querySelector('.flash-wrap') || document.body;
+  const div = document.createElement('div');
+  div.className = `flash ${type === 'success' ? 'ok' : 'danger'}`;
+  div.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99999;box-shadow:0 4px 14px rgba(0,0,0,0.4);display:flex;align-items:center;gap:10px;';
+  div.innerHTML = `<span>${escapeHtml(msg)}</span><button onclick="this.parentElement.remove()" style="background:none;border:none;color:inherit;cursor:pointer;">✕</button>`;
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 4000);
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
+function renderMarkdownSimple(md) {
+  if (!md) return '';
+  return md
+    .replace(/^### (.*$)/gim, '<h4>$1</h4>')
+    .replace(/^#### (.*$)/gim, '<h5 style="color:#f1f5f9;margin:12px 0 4px;">$1</h5>')
+    .replace(/\*\*(.*)\*\*/gim, '<b>$1</b>')
+    .replace(/`([^`]+)`/gim, '<code style="color:#00ff88;background:rgba(0,0,0,0.3);padding:2px 6px;border-radius:3px;">$1</code>')
+    .replace(/\n\n/gim, '<br><br>');
+}
+
+// Check Burp connection on load
+window.addEventListener('DOMContentLoaded', () => {
+  checkBurpStatus(false);
+});
+
+// ---------------------------------------------------------------------------
+// TAB 6: AI AUTO-TESTER
+// ---------------------------------------------------------------------------
+let gAutotestPollingInterval = null;
+let gAutotestRunId           = null;
+let gAutotestRenderedLogs    = 0;
+let gAutotestRenderedFinds   = 0;
+
+async function executeAutoTest() {
+  const target = (document.getElementById('autotest-target').value || '').trim();
+  if (!target) { showToast('Enter a target domain or URL.', 'danger'); return; }
+
+  document.getElementById('autotest-run-btn').disabled = true;
+  document.getElementById('autotest-run-btn').textContent = '\u23F3 Starting\u2026';
+  gAutotestRenderedLogs  = 0;
+  gAutotestRenderedFinds = 0;
+
+  document.getElementById('autotest-log').innerHTML = '<span class="log-info">Connecting to Burp MCP and launching AI engine\u2026</span>';
+  document.getElementById('autotest-findings-tbody').innerHTML = '<tr id="autotest-empty-findings"><td colspan="3" style="text-align:center;padding:28px;color:#475569;">No findings yet\u2026</td></tr>';
+  document.getElementById('autotest-finding-count').textContent = '0 found';
+  document.getElementById('autotest-status-badge').textContent = 'RUNNING';
+  document.getElementById('autotest-status-badge').className = 'badge badge-accent';
+  document.getElementById('autotest-phases').style.display = 'block';
+  document.getElementById('autotest-results').style.display = 'block';
+  _setActivePhase('recon');
+
+  try {
+    const res  = await fetch('/ai/auto-test/run', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ target })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      showToast(data.error || 'Failed to start test.', 'danger');
+      _autotestResetBtn(true);
+      return;
+    }
+    gAutotestRunId = data.run_id;
+    startAutotestPolling(gAutotestRunId);
+  } catch (err) {
+    showToast('Request error: ' + err.message, 'danger');
+    _autotestResetBtn(true);
+  }
+}
+
+function startAutotestPolling(runId) {
+  stopAutotestPolling();
+  gAutotestPollingInterval = setInterval(async () => {
+    try {
+      const res  = await fetch('/api/auto-test/status/' + runId);
+      const data = await res.json();
+      if (data.error) { stopAutotestPolling(); return; }
+      renderActivityLog(data.activity_log || []);
+      renderFindingsTable(data.findings || []);
+      _setActivePhase(data.phase || 'recon');
+      if (data.status === 'done') {
+        stopAutotestPolling();
+        document.getElementById('autotest-status-badge').textContent = 'DONE \u2713';
+        document.getElementById('autotest-status-badge').className = 'badge badge-success';
+        _setPhasesDone();
+        _autotestResetBtn(false);
+        showToast('AI Auto-Test complete! ' + (data.findings || []).length + ' finding(s) found.', 'success');
+      } else if (data.status === 'error') {
+        stopAutotestPolling();
+        document.getElementById('autotest-status-badge').textContent = 'ERROR';
+        document.getElementById('autotest-status-badge').className = 'badge badge-danger';
+        _autotestResetBtn(false);
+        showToast('Auto-test error: ' + (data.error || 'Unknown error'), 'danger');
+      }
+    } catch (e) { /* network hiccup, keep polling */ }
+  }, 2500);
+}
+
+function stopAutotestPolling() {
+  if (gAutotestPollingInterval) { clearInterval(gAutotestPollingInterval); gAutotestPollingInterval = null; }
+}
+
+function renderActivityLog(entries) {
+  if (!entries || entries.length === 0) return;
+  const container = document.getElementById('autotest-log');
+  if (gAutotestRenderedLogs === 0) container.innerHTML = '';
+  const newEntries = entries.slice(gAutotestRenderedLogs);
+  newEntries.forEach(e => {
+    const cls  = 'log-' + (e.level || 'info');
+    const time = (e.ts || '').split('T')[1] ? (e.ts || '').split('T')[1].slice(0, 8) : '';
+    const div  = document.createElement('div');
+    div.innerHTML = '<span style="color:#334155;">[' + escapeHtml(time) + ']</span> <span class="' + cls + '">' + escapeHtml(e.msg || '') + '</span>';
+    container.appendChild(div);
+  });
+  gAutotestRenderedLogs = entries.length;
+  container.scrollTop = container.scrollHeight;
+}
+
+function renderFindingsTable(findings) {
+  if (!findings || findings.length === 0) return;
+  const tbody  = document.getElementById('autotest-findings-tbody');
+  const counter = document.getElementById('autotest-finding-count');
+  counter.textContent = findings.length + ' found';
+  const newFinds = findings.slice(gAutotestRenderedFinds);
+  if (newFinds.length > 0) {
+    const emptyRow = document.getElementById('autotest-empty-findings');
+    if (emptyRow) emptyRow.remove();
+  }
+  newFinds.forEach(function(f) {
+    const sevClass = (f.severity === 'CRITICAL' || f.severity === 'HIGH') ? 'badge-danger'
+                   : f.severity === 'MEDIUM' ? 'badge-warn' : 'badge';
+    const tr = document.createElement('tr');
+    tr.style.cssText = 'border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;';
+    tr.onmouseenter = function() { tr.style.background = 'rgba(255,255,255,0.03)'; };
+    tr.onmouseleave = function() { tr.style.background = ''; };
+    tr.onclick = function(e) {
+      if (e.target.classList.contains('btn-explain')) return;
+      openFindingModal(f);
+    };
+    const explainBtn = document.createElement('button');
+    explainBtn.className = 'btn-explain';
+    explainBtn.textContent = '\u{1F9E0} Explain';
+    explainBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      openExplainFinding(f, explainBtn);
+    });
+    tr.innerHTML =
+      '<td style="padding:6px 8px;white-space:nowrap;"><span class="badge ' + sevClass + '" style="font-size:9px;">' + escapeHtml(f.severity || '?') + '</span></td>' +
+      '<td style="padding:6px 8px;color:#e2e8f0;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(f.title || '') + '">' + escapeHtml(f.title || '\u2014') + '</td>' +
+      '<td style="padding:6px 8px;font-family:var(--mono);font-size:10px;color:#94a3b8;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(f.endpoint || '') + '">' + escapeHtml(f.endpoint || '\u2014') + '</td>';
+    // Append explain and chat buttons
+    const explainTd = document.createElement('td');
+    explainTd.style.cssText = 'padding:3px 6px;white-space:nowrap;display:flex;gap:4px;align-items:center;';
+    explainTd.appendChild(explainBtn);
+
+    const chatBtn = document.createElement('button');
+    chatBtn.className = 'btn-chat-mini';
+    chatBtn.innerHTML = '&#x1F4AC; Chat';
+    chatBtn.title = 'Open contextual AI Chat for this finding';
+    chatBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      openItemChat({
+        id: 'finding_' + (f.title || '') + '_' + (f.endpoint || ''),
+        type: 'Vulnerability Finding',
+        title: f.title || 'Security Finding',
+        subtitle: f.endpoint || '',
+        data: {
+          severity: f.severity,
+          title: f.title,
+          endpoint: f.endpoint,
+          description: f.description,
+          evidence: f.evidence,
+          cwe: f.cwe
+        }
+      });
+    });
+    explainTd.appendChild(chatBtn);
+    tr.appendChild(explainTd);
+    tbody.appendChild(tr);
+  });
+  gAutotestRenderedFinds = findings.length;
+}
+
+function openFindingModal(f) {
+  const sevClass = (f.severity === 'CRITICAL' || f.severity === 'HIGH') ? 'badge-danger'
+                 : f.severity === 'MEDIUM' ? 'badge-warn' : 'badge';
+  document.getElementById('fd-severity-badge').className = 'badge ' + sevClass;
+  document.getElementById('fd-severity-badge').textContent = f.severity || '?';
+  document.getElementById('fd-title').textContent       = f.title || '\u2014';
+  document.getElementById('fd-endpoint').textContent    = f.endpoint || '\u2014';
+  document.getElementById('fd-description').textContent = f.description || '\u2014';
+  document.getElementById('fd-evidence').textContent    = f.evidence || '\u2014';
+  document.getElementById('fd-cwe').textContent         = f.cwe ? '\uD83D\uDCCC ' + f.cwe : '';
+  const fdChatBtn = document.getElementById('fd-modal-chat-btn');
+  if (fdChatBtn) {
+    fdChatBtn.onclick = function() {
+      openItemChat({
+        id: 'finding_' + (f.title || '') + '_' + (f.endpoint || ''),
+        type: 'Vulnerability Finding',
+        title: f.title || 'Security Finding',
+        subtitle: f.endpoint || '',
+        data: f
+      });
+    };
+  }
+  document.getElementById('finding-detail-modal').style.display = 'flex';
+}
+
+function closeFindingModal(e) {
+  if (!e || e.target === document.getElementById('finding-detail-modal')) {
+    document.getElementById('finding-detail-modal').style.display = 'none';
+  }
+}
+
+function _setActivePhase(phase) {
+  const order  = ['recon', 'plan', 'test', 'oob', 'report'];
+  const curIdx = order.indexOf(phase);
+  order.forEach(function(p, i) {
+    const el = document.getElementById('phase-' + p);
+    if (!el) return;
+    el.className = 'phase-step' + (i === curIdx ? ' active' : (i < curIdx ? ' done' : ''));
+  });
+}
+
+function _setPhasesDone() {
+  ['recon','plan','test','oob','report'].forEach(function(p) {
+    const el = document.getElementById('phase-' + p);
+    if (el) el.className = 'phase-step done';
+  });
+}
+
+async function openExplainFinding(finding, btn) {
+  const modal = document.getElementById('explain-finding-modal');
+  document.getElementById('efm-title').textContent = finding.title || '';
+  document.getElementById('efm-loading').style.display = 'block';
+  document.getElementById('efm-content').style.display  = 'none';
+  document.getElementById('efm-error').style.display    = 'none';
+  modal.style.display = 'flex';
+  if (btn) btn.disabled = true;
+
+  try {
+    const res  = await fetch('/ai/auto-test/explain-finding', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ finding })
+    });
+    const data = await res.json();
+    document.getElementById('efm-loading').style.display = 'none';
+    if (data.error) {
+      document.getElementById('efm-error').textContent = data.error;
+      document.getElementById('efm-error').style.display = 'block';
+    } else {
+      document.getElementById('efm-content').innerHTML  = _renderExplanation(data.explanation || '');
+      document.getElementById('efm-content').style.display = 'block';
+    }
+  } catch (err) {
+    document.getElementById('efm-loading').style.display = 'none';
+    document.getElementById('efm-error').textContent = 'Network error: ' + err.message;
+    document.getElementById('efm-error').style.display = 'block';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function closeExplainFindingModal(e) {
+  if (!e || e.target === document.getElementById('explain-finding-modal')) {
+    document.getElementById('explain-finding-modal').style.display = 'none';
+  }
+}
+
+function _renderExplanation(text) {
+  if (!text) return '';
+  let html = escapeHtml(text);
+  // Bold **heading** -> styled section header
+  html = html.replace(/\*\*([^*]+)\*\*/g, function(_, h) {
+    return '</p><p><span class="efm-section">' + h + '</span></p><p>';
+  });
+  html = html.replace(/\n\n+/g, '</p><p style="margin:6px 0;">');
+  html = html.replace(/\n/g, '<br>');
+  return '<p style="margin:0 0 8px;">' + html + '</p>';
+}
+
+function _autotestResetBtn(running) {
+  const btn = document.getElementById('autotest-run-btn');
+  btn.disabled = false;
+  btn.textContent = running ? '\u25B6 Run AI Test' : '\uD83D\uDD04 Run Again';
+}
+</script>
+{% endblock %}

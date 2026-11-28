@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}{{ project.name }} · {{ t('proj_title') }} · AeroWings{% endblock %}
+{% block crumb %}<a href="/projects">{{ t('nav_projects')|upper }}</a> / {{ project.name|upper }}{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">{{ t('nav_projects')|upper }} / {{ '%03d'|format(project.id) }}</div>
+    <h1>{{ project.name }}</h1>
+    <p>{{ project.description or t('proj_no_notes') }}</p>
+  </div>
+  <div style="display:flex;gap:10px;">
+    <a class="btn ghost" href="/projects">{{ t('proj_detail_all_btn') }}</a>
+    <form method="post" action="/projects/{{ project.id }}/delete" onsubmit="return confirm('{{ t('proj_detail_delete_confirm') }}');" style="display:inline;">
+      <button class="btn danger" type="submit">{{ t('proj_detail_delete_btn') }}</button>
+    </form>
+  </div>
+</div>
+
+<div class="two-col">
+  <!-- Targets in Project -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">{{ t('proj_detail_scope_eyebrow') }}</div>
+        <h3>{{ t('proj_detail_targets_title') }} <span class="count-bubble">{{ targets|length }}</span></h3>
+      </div>
+    </div>
+
+    {% if targets %}
+    <div>
+      {% for t_obj in targets %}
+      <div class="target-row">
+        <div class="target-icon">◎</div>
+        <div class="target-info">
+          <a href="/targets/{{ t_obj.id }}" style="text-decoration:none;color:inherit;">
+            <b>{{ t_obj.domain }}</b>
+            <small>{{ t_obj.label or t('target_auth_domain') }} · {{ t('proj_created_at') }} {{ t_obj.created_at }}</small>
+          </a>
+        </div>
+        <div class="project-metrics">
+          <b style="color:var(--cyan);">{{ t_obj.assets }}</b>
+          <small>{{ t('dash_assets_count')|upper }}</small>
+        </div>
+        <div class="project-metrics">
+          <b>{{ t_obj.scans }}</b>
+          <small>{{ t('dash_stat_executions')|upper }}</small>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-inline-start:10px;">
+          <a class="btn ghost" style="padding:5px 10px;font-size:11px;color:var(--cyan);border-color:var(--mint-border);display:inline-flex;align-items:center;gap:4px;" href="/compass?target_id={{ t_obj.id }}" title="{{ t('proj_detail_triage_btn') }}">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+            <span>{{ t('proj_detail_triage_btn') }}</span>
+          </a>
+          <a class="btn primary" style="padding:5px 12px;font-size:11px;" href="/recon?target_id={{ t_obj.id }}">{{ t('proj_detail_recon_btn') }}</a>
+          <form method="post" action="/targets/{{ t_obj.id }}/delete" onsubmit="return confirm('{{ t('proj_detail_delete_target_confirm', domain=t_obj.domain) }}');" style="display:inline;">
+            <button class="btn danger" style="padding:5px 8px;font-size:11px;" type="submit" title="{{ t('target_delete_btn') }}">{{ t('proj_detail_delete_target_btn') }}</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty compact">
+      <div class="empty-icon">◎</div>
+      <b>{{ t('proj_detail_no_targets') }}</b>
+      <p>{{ t('proj_detail_no_targets_sub') }}</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Add Target Form -->
+  <form class="panel create-form" method="post" action="/projects/{{ project.id }}/targets">
+    <div class="eyebrow">{{ t('proj_detail_define_scope') }}</div>
+    <h3>{{ t('proj_detail_add_target') }}</h3>
+
+    <label>{{ t('proj_detail_root_domain') }}</label>
+    <input name="domain" placeholder="{{ t('proj_detail_root_domain_ph') }}" required>
+
+    <label>{{ t('proj_detail_env_label') }} <span style="float:right;font:9px var(--mono);color:var(--muted);">{{ t('proj_optional') }}</span></label>
+    <input name="label" placeholder="{{ t('proj_detail_env_ph') }}">
+
+    <button class="btn primary full" type="submit" style="margin-top:16px;">{{ t('proj_detail_add_btn') }}</button>
+    <p class="panel-copy" style="margin-top:12px;font-size:11px;">{{ t('proj_detail_note') }}</p>
+  </form>
+</div>
+{% endblock %}

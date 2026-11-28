@@ -1,0 +1,483 @@
+{% extends 'base.html' %}
+{% block title %}Compass Triage #{{ run.id }} · {{ run.domain }} · AeroWings{% endblock %}
+{% block crumb %}<a href="/compass">COMPASS</a> / #{{ '%03d'|format(run.id) }} / {{ run.domain|upper }}{% endblock %}
+
+{% block content %}
+<!-- Run Overview Header -->
+<div class="page-heading">
+  <div>
+    <div class="eyebrow" style="color:var(--cyan);font-weight:700;">ATTACK COMPASS TRIAGE · RUN #{{ '%03d'|format(run.id) }}</div>
+    <h1 style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <span>{{ run.domain }}</span>
+      {% if run.recon_reused %}
+      <span class="badge" style="background:rgba(0,255,136,0.15);color:var(--cyan);border:1px solid rgba(0,255,136,0.3);font-size:12px;">⚡ RECON REUSED</span>
+      {% else %}
+      <span class="badge" style="background:rgba(0,210,255,0.15);color:var(--blue);border:1px solid rgba(0,210,255,0.3);font-size:12px;">FRESH RECON ({{ run.mode|upper }})</span>
+      {% endif %}
+      <span id="run-status-badge" class="badge {% if run.status == 'completed' %}ok{% elif run.status == 'running' %}running{% else %}danger{% endif %}" style="font-size:12px;">
+        {{ run.status|upper }}
+      </span>
+    </h1>
+    <p>Project: <a class="text-link" href="/projects/{{ run.project_id }}" style="color:var(--cyan);text-decoration:none;">{{ run.project_name }}</a> · Started: {{ run.started_at }} {% if run.finished_at %}· Finished: {{ run.finished_at }}{% endif %}</p>
+  </div>
+
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <!-- Export Dropdown -->
+    <div style="display:flex;background:#09131d;border:1px solid #1a2a3a;border-radius:6px;overflow:hidden;">
+      <a class="btn ghost" style="border:none;border-right:1px solid #1a2a3a;border-radius:0;font-size:11px;padding:6px 10px;" href="/compass/{{ run.id }}/export?format=json">⇣ JSON</a>
+      <a class="btn ghost" style="border:none;border-right:1px solid #1a2a3a;border-radius:0;font-size:11px;padding:6px 10px;" href="/compass/{{ run.id }}/export?format=md">⇣ MD</a>
+      <a class="btn ghost" style="border:none;border-right:1px solid #1a2a3a;border-radius:0;font-size:11px;padding:6px 10px;" href="/compass/{{ run.id }}/export?format=csv">⇣ CSV</a>
+      <a class="btn ghost" style="border:none;border-radius:0;font-size:11px;padding:6px 10px;" href="/compass/{{ run.id }}/export?format=txt">⇣ TXT</a>
+    </div>
+    <button class="btn danger" onclick="deleteThisRun()" style="padding:6px 12px;font-size:11px;font-weight:700;">🗑 Delete</button>
+    <a class="btn ghost" href="/compass" style="padding:6px 12px;font-size:11px;">← Compass Runs</a>
+  </div>
+</div>
+
+<!-- Live Unified Progress View -->
+<div id="live-progress-container" class="panel" style="margin-bottom:20px;{% if run.status == 'completed' and run.tier2_status != 'running' %}display:none;{% endif %}">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="pulse"></span>
+      <b id="live-stage-text" style="color:var(--text-bright);font-size:13px;">{{ run.current_stage or 'Executing Attack Compass pipeline...' }}</b>
+    </div>
+    <span id="live-progress-pct" style="font-family:var(--font-mono);font-size:12px;color:var(--cyan);">{{ run.progress_pct }}%</span>
+  </div>
+  <div style="width:100%;height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;">
+    <div id="live-progress-bar" style="width:{{ run.progress_pct }}%;height:100%;background:linear-gradient(90deg, #00ff88, #00d2ff);transition:width 0.4s ease;"></div>
+  </div>
+</div>
+
+<!-- Recon Orchestration Trace Details -->
+<div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+  <div style="flex:1;min-width:280px;background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:6px;padding:10px 14px;font-size:12px;">
+    <span style="color:var(--text-dim);display:block;margin-bottom:4px;font-size:11px;">RECON REUSE & SMART ORCHESTRATION</span>
+    {% if run.recon_reused %}
+    <span style="color:var(--cyan);font-weight:600;">✓ Existing discovery data reused without duplicate scanning.</span>
+    {% else %}
+    <span style="color:var(--blue);font-weight:600;">⚡ Ran missing stages: {{ stages_run|join(', ') or 'None' }}</span>
+    {% endif %}
+  </div>
+  {% if stages_skipped %}
+  <div style="flex:1;min-width:280px;background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:6px;padding:10px 14px;font-size:12px;">
+    <span style="color:var(--text-dim);display:block;margin-bottom:4px;font-size:11px;">OPTIMIZED / SKIPPED STAGES</span>
+    <span style="color:var(--text-bright);">{{ stages_skipped|join(' · ') }}</span>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Tier 1 Mandatory Disclaimer Banner -->
+<div style="background:rgba(0,210,255,0.08);border:1px solid rgba(0,210,255,0.25);border-radius:6px;padding:12px 16px;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;gap:15px;">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00d2ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+    <div>
+      <b style="color:var(--blue);font-size:12px;letter-spacing:0.5px;">TIER 1 PASSIVE ANALYSIS BANNER</b>
+      <div style="color:var(--text-dim);font-size:12px;">All Tier 1 findings are <strong>leads for manual verification, not confirmed vulnerabilities</strong>. No offensive payloads were transmitted.</div>
+    </div>
+  </div>
+  <span class="badge" style="background:rgba(0,210,255,0.15);color:var(--blue);">READ-ONLY</span>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="stats-grid" style="margin-bottom:24px;">
+  <div class="stat-card">
+    <div class="stat-top"><span>TOTAL LEADS</span><span style="color:var(--cyan);">●</span></div>
+    <strong id="stat-total-leads">{{ leads|length }}</strong>
+    <div class="stat-foot">Ranked candidate vectors</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top"><span>HIGH CONFIDENCE</span><span style="color:var(--pink);">●</span></div>
+    <strong style="color:var(--pink);">{{ tier1_summary.get('high_confidence_count', 0) }}</strong>
+    <div class="stat-foot">High fidelity signals</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top"><span>SCRIPTS ANALYZED</span><span style="color:var(--blue);">●</span></div>
+    <strong>{{ tier1_summary.get('js_files_analyzed', 0) }}</strong>
+    <div class="stat-foot">Deduplicated JS bundles</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top"><span>VULN CLASSES</span><span style="color:var(--orange);">●</span></div>
+    <strong>{{ tier1_summary.get('classes', {})|length }}</strong>
+    <div class="stat-foot">Diverse attack vectors</div>
+  </div>
+</div>
+
+<!-- Priority "Start Here" Queue -->
+<div class="panel" style="margin-bottom:28px;">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow" style="color:var(--cyan);">TRIAGE PRIORITY</div>
+      <h3 style="display:flex;align-items:center;gap:8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+        <span>"Start Here" Recommended Testing Queue</span>
+      </h3>
+    </div>
+    <span class="badge" style="background:rgba(0,255,136,0.12);color:var(--cyan);">TOP RANKED</span>
+  </div>
+
+  {% if start_here %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>CLASS</th>
+          <th>LEAD TITLE</th>
+          <th>CONFIDENCE</th>
+          <th>SEVERITY</th>
+          <th>TARGET ASSET / PARAMETER</th>
+          <th style="text-align:right;">ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in start_here %}
+        <tr>
+          <td>
+            <span class="badge" style="background:rgba(255,255,255,0.06);font-size:10px;font-family:var(--font-mono);font-weight:700;">{{ l.vuln_class }}</span>
+          </td>
+          <td>
+            <b style="color:var(--text-bright);font-size:13px;">{{ l.title }}</b>
+            <div style="color:var(--text-dim);font-size:11px;max-width:480px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ l.description }}</div>
+          </td>
+          <td>
+            {% if l.confidence == 'HIGH' %}
+            <span class="badge badge-high" style="background:rgba(255,68,68,0.18);border:1px solid rgba(255,68,68,0.55);color:#ff5555;font-weight:700;font-size:11px;padding:3px 9px;border-radius:4px;box-shadow:0 0 8px rgba(255,68,68,0.25);">HIGH</span>
+            {% elif l.confidence == 'MEDIUM' %}
+            <span class="badge badge-medium" style="background:rgba(255,170,0,0.18);border:1px solid rgba(255,170,0,0.55);color:#ffaa00;font-weight:700;font-size:11px;padding:3px 9px;border-radius:4px;box-shadow:0 0 8px rgba(255,170,0,0.25);">MEDIUM</span>
+            {% else %}
+            <span class="badge badge-low" style="background:rgba(0,210,255,0.15);border:1px solid rgba(0,210,255,0.5);color:#00d2ff;font-weight:700;font-size:11px;padding:3px 9px;border-radius:4px;box-shadow:0 0 8px rgba(0,210,255,0.25);">{{ l.confidence }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if l.severity == 'CRITICAL' or l.severity == 'HIGH' %}
+            <span class="badge badge-high" style="background:rgba(255,68,68,0.18);border:1px solid rgba(255,68,68,0.55);color:#ff5555;font-weight:700;font-size:11px;padding:3px 9px;border-radius:4px;box-shadow:0 0 8px rgba(255,68,68,0.25);">{{ l.severity }}</span>
+            {% elif l.severity == 'MEDIUM' %}
+            <span class="badge badge-medium" style="background:rgba(255,170,0,0.18);border:1px solid rgba(255,170,0,0.55);color:#ffaa00;font-weight:700;font-size:11px;padding:3px 9px;border-radius:4px;box-shadow:0 0 8px rgba(255,170,0,0.25);">MEDIUM</span>
+            {% elif l.severity == 'LOW' %}
+            <span class="badge badge-low" style="background:rgba(0,210,255,0.15);border:1px solid rgba(0,210,255,0.5);color:#00d2ff;font-weight:700;font-size:11px;padding:3px 9px;border-radius:4px;box-shadow:0 0 8px rgba(0,210,255,0.25);">LOW</span>
+            {% else %}
+            <span class="badge badge-ok" style="background:rgba(0,255,136,0.15);border:1px solid rgba(0,255,136,0.5);color:#00ff88;font-weight:700;font-size:11px;padding:3px 9px;border-radius:4px;box-shadow:0 0 8px rgba(0,255,136,0.25);">{{ l.severity }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <code style="font-size:11px;color:var(--cyan);max-width:280px;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ l.asset_url }}</code>
+            {% if l.param_name %}
+            <div style="font-size:10px;color:var(--text-dim);">Param: <b style="color:var(--orange);">{{ l.param_name }}</b></div>
+            {% endif %}
+          </td>
+          <td style="text-align:right;">
+            <div style="display:inline-flex;gap:6px;">
+              <button class="btn ghost" style="padding:4px 8px;font-size:11px;" onclick="copyText('{{ l.asset_url }}')">📋 Copy URL</button>
+              <a class="btn ghost" style="padding:4px 8px;font-size:11px;color:var(--cyan);border-color:rgba(0,255,136,0.3);" href="/fuzzing?target_id={{ run.target_id }}&url={{ l.asset_url|urlencode }}" title="Pre-fill in Fuzzing Lab (Requires manual confirmation)">🔬 Fuzz</a>
+              <button class="btn-chat-mini" title="Open AI Chat for this recommended lead" onclick="openItemChat({id:'start_lead_{{ loop.index }}', type:'Vulnerability Lead', title:{{ l.title|tojson|safe }}, subtitle:'{{ l.severity }} · {{ l.vuln_class }}', data:{class:'{{ l.vuln_class }}', title:{{ l.title|tojson|safe }}, description:{{ l.description|tojson|safe }}, confidence:'{{ l.confidence }}', severity:'{{ l.severity }}', asset_url:'{{ l.asset_url }}', param:'{{ l.param_name or '' }}'}})">&#x1F4AC; Chat</button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty compact">
+    <div class="empty-icon">✓</div>
+    <b>No priority leads identified yet</b>
+    <p>Tier 1 passive analysis did not detect elevated vulnerability indicators.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Leads by Vulnerability Class & Dynamic Search -->
+<div class="panel" style="margin-bottom:30px;">
+  <div class="panel-head" style="margin-bottom:14px;">
+    <div>
+      <div class="eyebrow" style="color:var(--cyan);">DETAILED FINDINGS</div>
+      <h3>Vulnerability Leads Catalog</h3>
+    </div>
+    <div style="font-size:12px;color:var(--text-dim);">
+      Showing <b id="visible-leads-count" style="color:var(--cyan);">{{ leads|length }}</b> of {{ leads|length }} findings
+    </div>
+  </div>
+
+  <!-- Search & Severity Control Bar -->
+  <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
+    <div style="flex:1;min-width:240px;position:relative;">
+      <input type="text" id="lead-search-box" oninput="applyFilters()" placeholder="Filter leads by title, parameter, URL, or finding..." style="width:100%;background:#050c12;border:1px solid var(--border);border-radius:6px;padding:9px 12px;color:var(--text-bright);font-size:12px;">
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="sev-pill sev-all active" data-sev="ALL" onclick="filterSeverity('ALL', this)">All Severity</button>
+      <button class="sev-pill sev-crit" data-sev="CRITICAL" onclick="filterSeverity('CRITICAL', this)">Critical</button>
+      <button class="sev-pill sev-high" data-sev="HIGH" onclick="filterSeverity('HIGH', this)">High</button>
+      <button class="sev-pill sev-med" data-sev="MEDIUM" onclick="filterSeverity('MEDIUM', this)">Medium</button>
+      <button class="sev-pill sev-low" data-sev="LOW" onclick="filterSeverity('LOW', this)">Low</button>
+    </div>
+  </div>
+
+  <!-- Class Filter Tabs -->
+  <div class="table-tabs" style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:18px;">
+    <button class="table-tab class-tab active" data-class="ALL" onclick="filterClass('ALL', this)">All Classes</button>
+    <button class="table-tab class-tab" data-class="XSS" onclick="filterClass('XSS', this)">XSS</button>
+    <button class="table-tab class-tab" data-class="SSRF" onclick="filterClass('SSRF', this)">SSRF</button>
+    <button class="table-tab class-tab" data-class="CSRF" onclick="filterClass('CSRF', this)">CSRF</button>
+    <button class="table-tab class-tab" data-class="UPLOAD" onclick="filterClass('UPLOAD', this)">File Upload</button>
+    <button class="table-tab class-tab" data-class="SECRET_LEAK" onclick="filterClass('SECRET_LEAK', this)">Sensitive Leaks</button>
+    <button class="table-tab class-tab" data-class="MISCONFIG" onclick="filterClass('MISCONFIG', this)">Misconfiguration</button>
+    <button class="table-tab class-tab" data-class="SQLI" onclick="filterClass('SQLI', this)">SQL Injection</button>
+    <button class="table-tab class-tab" data-class="LFI" onclick="filterClass('LFI', this)">Path Traversal</button>
+  </div>
+
+  {% if leads %}
+  <div id="leads-list" style="display:flex;flex-direction:column;gap:14px;">
+    {% for l in leads %}
+    <div class="lead-card" data-class="{{ l.vuln_class }}" data-severity="{{ l.severity }}" data-text="{{ l.title|lower }} {{ l.description|lower }} {{ l.asset_url|lower }} {{ l.param_name|lower }} {{ l.vuln_class|lower }}" style="background:rgba(0,0,0,0.25);border:1px solid var(--border);border-left:4px solid {% if l.severity == 'CRITICAL' or l.severity == 'HIGH' %}var(--pink){% elif l.severity == 'MEDIUM' %}var(--orange){% else %}var(--blue){% endif %};border-radius:6px;padding:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px;">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <span class="badge" style="background:rgba(255,255,255,0.06);font-size:10px;font-family:var(--font-mono);">{{ l.vuln_class }}</span>
+            {% if l.confidence == 'HIGH' %}
+            <span class="badge badge-high" style="background:rgba(255,68,68,0.18);border:1px solid rgba(255,68,68,0.55);color:#ff5555;font-weight:700;font-size:10px;padding:2px 8px;border-radius:4px;">HIGH CONFIDENCE</span>
+            {% elif l.confidence == 'MEDIUM' %}
+            <span class="badge badge-medium" style="background:rgba(255,170,0,0.18);border:1px solid rgba(255,170,0,0.55);color:#ffaa00;font-weight:700;font-size:10px;padding:2px 8px;border-radius:4px;">MEDIUM CONFIDENCE</span>
+            {% else %}
+            <span class="badge badge-low" style="background:rgba(0,210,255,0.15);border:1px solid rgba(0,210,255,0.5);color:#00d2ff;font-weight:700;font-size:10px;padding:2px 8px;border-radius:4px;">{{ l.confidence }} CONFIDENCE</span>
+            {% endif %}
+
+            {% if l.severity == 'CRITICAL' or l.severity == 'HIGH' %}
+            <span class="badge badge-high" style="background:rgba(255,68,68,0.18);border:1px solid rgba(255,68,68,0.55);color:#ff5555;font-weight:700;font-size:10px;padding:2px 8px;border-radius:4px;">{{ l.severity }}</span>
+            {% elif l.severity == 'MEDIUM' %}
+            <span class="badge badge-medium" style="background:rgba(255,170,0,0.18);border:1px solid rgba(255,170,0,0.55);color:#ffaa00;font-weight:700;font-size:10px;padding:2px 8px;border-radius:4px;">MEDIUM</span>
+            {% elif l.severity == 'LOW' %}
+            <span class="badge badge-low" style="background:rgba(0,210,255,0.15);border:1px solid rgba(0,210,255,0.5);color:#00d2ff;font-weight:700;font-size:10px;padding:2px 8px;border-radius:4px;">LOW</span>
+            {% else %}
+            <span class="badge badge-ok" style="background:rgba(0,255,136,0.15);border:1px solid rgba(0,255,136,0.5);color:#00ff88;font-weight:700;font-size:10px;padding:2px 8px;border-radius:4px;">{{ l.severity }}</span>
+            {% endif %}
+            <span style="font-size:10px;color:var(--text-dim);font-family:var(--font-mono);">[{{ l.tier }}]</span>
+          </div>
+          <h4 style="margin:0;font-size:14px;color:var(--text-bright);">{{ l.title }}</h4>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <a class="btn ghost" style="padding:4px 8px;font-size:11px;color:var(--cyan);border-color:rgba(0,255,136,0.3);" href="/fuzzing?target_id={{ run.target_id }}&url={{ l.asset_url|urlencode }}" title="Pre-fill in Fuzzing Lab">🔬 Send to Fuzzing</a>
+          <button class="btn-chat-mini" title="Open AI Chat for this vulnerability lead" onclick="openItemChat({id:'cat_lead_{{ loop.index }}', type:'Vulnerability Lead', title:{{ l.title|tojson|safe }}, subtitle:'{{ l.severity }} · {{ l.vuln_class }}', data:{class:'{{ l.vuln_class }}', title:{{ l.title|tojson|safe }}, description:{{ l.description|tojson|safe }}, confidence:'{{ l.confidence }}', severity:'{{ l.severity }}', asset_url:'{{ l.asset_url }}', param:'{{ l.param_name or '' }}', evidence:{{ (l.evidence or '')[:600]|tojson|safe }}}})">&#x1F4AC; Chat</button>
+        </div>
+      </div>
+
+      <p style="font-size:12px;color:var(--text-dim);margin:0 0 10px 0;line-height:1.5;">{{ l.description }}</p>
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:rgba(0,0,0,0.4);padding:8px 12px;border-radius:4px;font-size:11px;margin-bottom:10px;">
+        <span style="color:var(--text-dim);">Asset URL:</span>
+        <code style="color:var(--cyan);font-family:var(--font-mono);word-break:break-all;">{{ l.asset_url }}</code>
+        <button class="btn ghost" style="padding:2px 6px;font-size:10px;margin-left:auto;" onclick="copyText('{{ l.asset_url }}')">📋 Copy</button>
+      </div>
+
+      {% if l.evidence %}
+      <div style="margin-bottom:10px;">
+        <details style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:4px;padding:8px 12px;">
+          <summary style="font-size:11px;font-weight:600;color:var(--cyan);cursor:pointer;">🔍 View Technical Evidence & Raw Match</summary>
+          <pre style="margin-top:8px;padding:8px;background:#050a0f;border-radius:4px;color:#a8b3cf;font-family:var(--font-mono);font-size:11px;white-space:pre-wrap;word-break:break-all;">{{ l.evidence }}</pre>
+          <button class="btn ghost" style="padding:3px 8px;font-size:10px;margin-top:6px;" onclick="copyText(`{{ l.evidence|replace('`', '') }}`)">📋 Copy Evidence</button>
+        </details>
+      </div>
+      {% endif %}
+
+      {% if l.remediation %}
+      <div style="font-size:11px;color:var(--text-dim);border-top:1px solid rgba(255,255,255,0.05);padding-top:8px;">
+        <strong style="color:var(--text-bright);">Remediation Guidance:</strong> {{ l.remediation }}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon">✓</div>
+    <b>No leads found</b>
+    <p>No vulnerability indicators matched the passive discovery heuristic rules.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ========================================================================= -->
+<!-- TIER 2: ACTIVE PROBING (Strictly Opt-in & Decoupled) -->
+<!-- ========================================================================= -->
+<div id="tier2" class="panel" style="border:1px solid rgba(255,51,102,0.3);background:rgba(255,51,102,0.02);margin-bottom:30px;">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow" style="color:var(--pink);">SEPARATE ACTIVE VERIFICATION</div>
+      <h3 style="color:var(--pink);">⚡ Tier 2: Active Probing (Opt-In Only)</h3>
+    </div>
+    <span class="badge danger">TRANSMITS REAL REQUESTS</span>
+  </div>
+
+  <!-- Mandatory Tier 2 Warning Banner -->
+  <div style="background:rgba(255,51,102,0.08);border:1px solid rgba(255,51,102,0.3);border-radius:6px;padding:12px 16px;margin-bottom:18px;">
+    <div style="display:flex;align-items:flex-start;gap:12px;">
+      <span style="font-size:20px;">⚠️</span>
+      <div>
+        <b style="color:var(--pink);font-size:12px;">STRICT AUTHORIZATION BOUNDARY</b>
+        <p style="color:var(--text-dim);font-size:12px;margin:4px 0 0 0;line-height:1.5;">
+          Unlike Tier 1, Tier 2 sends real, low-impact requests to the target. It checks for <strong>error-based SQL Injection signatures</strong> (no extraction), <strong>path traversal / LFI parameters</strong>, and <strong>exposed configuration files (.env, .git)</strong>.
+          <br>
+          <em>Disclaimer: Leads for manual verification, not confirmed vulnerabilities. Signature matching is not identical to confirmed exploitability.</em>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  {% if run.tier2_status == 'completed' %}
+  <div style="margin-bottom:18px;background:rgba(0,255,136,0.05);border:1px solid rgba(0,255,136,0.25);border-radius:6px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;">
+    <span style="color:var(--cyan);font-weight:600;font-size:13px;">✓ Tier 2 Active Probing Completed</span>
+    <span style="font-size:12px;color:var(--text-dim);">Checked hosts: {{ tier2_summary.get('probes_sent', 0) }} probes dispatched</span>
+  </div>
+
+  <!-- Tier 2 Leads -->
+  {% set tier2_leads = [] %}
+  {% for l in leads %}
+    {% if l.tier == 'tier2_active' %}
+      {% set _ = tier2_leads.append(l) %}
+    {% endif %}
+  {% endfor %}
+
+  {% if tier2_leads %}
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    {% for l in tier2_leads %}
+    <div style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,51,102,0.25);border-left:4px solid var(--pink);border-radius:6px;padding:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="badge danger">{{ l.vuln_class }}</span>
+          <span class="badge danger">{{ l.confidence }} CONFIDENCE</span>
+          <b style="color:var(--text-bright);font-size:13px;">{{ l.title }}</b>
+        </div>
+      </div>
+      <p style="font-size:12px;color:var(--text-dim);margin:0 0 8px 0;">{{ l.description }}</p>
+      <div style="background:#050a0f;padding:6px 10px;border-radius:4px;font-family:var(--font-mono);font-size:11px;color:var(--pink);word-break:break-all;">
+        {{ l.asset_url }}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty compact">
+    <div class="empty-icon">🛡️</div>
+    <b>No Tier 2 Active Probing leads detected</b>
+    <p>No error-based database signatures, path traversal patterns, or exposed dotfiles were provoked.</p>
+  </div>
+  {% endif %}
+
+  {% elif run.tier2_status == 'running' %}
+  <div style="background:rgba(255,170,0,0.08);border:1px solid rgba(255,170,0,0.3);border-radius:6px;padding:16px;text-align:center;">
+    <div class="pulse" style="margin:0 auto 10px auto;"></div>
+    <b style="color:var(--orange);">Tier 2 Active Probing is currently executing...</b>
+    <p style="color:var(--text-dim);font-size:12px;margin:4px 0 0 0;">Dispatching error-based signatures and dotfile verification probes in the background.</p>
+  </div>
+
+  {% else %}
+  <!-- Tier 2 Launch Form -->
+  <form method="post" action="/compass/{{ run.id }}/active-probe" style="background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.05);border-radius:6px;padding:16px;">
+    <div style="margin-bottom:14px;">
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:12px;color:var(--text-bright);">
+        <input type="checkbox" name="authorized_tier2" value="yes" required style="margin-top:3px;">
+        <span><strong>I confirm separate authorization for active probing.</strong> I explicitly authorize AeroWings to send benign HTTP requests to probe for SQLi error signatures, path traversal, and exposed resources on {{ run.domain }}.</span>
+      </label>
+    </div>
+    <button type="submit" class="btn danger" style="padding:10px 20px;font-weight:700;font-size:13px;">
+      ⚡ Start Active Probing (Tier 2)
+    </button>
+  </form>
+  {% endif %}
+</div>
+
+<!-- Scripts for Dynamic Filtering, Realtime Polling & Copy Feedback -->
+<script>
+let currentClass = 'ALL';
+let currentSeverity = 'ALL';
+
+function filterClass(cls, btn) {
+  document.querySelectorAll('.class-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentClass = cls;
+  applyFilters();
+}
+
+function filterSeverity(sev, btn) {
+  document.querySelectorAll('[data-sev]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentSeverity = sev;
+  applyFilters();
+}
+
+function applyFilters() {
+  const query = (document.getElementById('lead-search-box')?.value || '').trim().toLowerCase();
+  const cards = document.querySelectorAll('.lead-card');
+  let visible = 0;
+
+  cards.forEach(card => {
+    const cardClass = card.getAttribute('data-class');
+    const cardSev = card.getAttribute('data-severity');
+    const cardText = card.getAttribute('data-text') || '';
+
+    const matchesClass = (currentClass === 'ALL' || cardClass === currentClass);
+    const matchesSev = (currentSeverity === 'ALL' || cardSev === currentSeverity);
+    const matchesQuery = (!query || cardText.includes(query));
+
+    if (matchesClass && matchesSev && matchesQuery) {
+      card.style.display = 'block';
+      visible++;
+    } else {
+      card.style.display = 'none';
+    }
+  });
+
+  const countBadge = document.getElementById('visible-leads-count');
+  if (countBadge) countBadge.innerText = visible;
+}
+
+function copyText(str) {
+  navigator.clipboard.writeText(str).then(() => {
+    alert("✓ Copied to clipboard!");
+  }).catch(() => {});
+}
+
+// Live Polling
+{% if run.status == 'running' or run.tier2_status == 'running' %}
+const pollInterval = setInterval(() => {
+  fetch('/api/compass-status/{{ run.id }}')
+    .then(r => r.json())
+    .then(data => {
+      const stageText = document.getElementById('live-stage-text');
+      const progPct = document.getElementById('live-progress-pct');
+      const progBar = document.getElementById('live-progress-bar');
+      const badge = document.getElementById('run-status-badge');
+
+      if (stageText && data.current_stage) stageText.innerText = data.current_stage;
+      if (progPct && data.progress_pct !== undefined) progPct.innerText = data.progress_pct + '%';
+      if (progBar && data.progress_pct !== undefined) progBar.style.width = data.progress_pct + '%';
+
+      if (data.status === 'completed' && data.tier2_status !== 'running') {
+        clearInterval(pollInterval);
+        setTimeout(() => { window.location.reload(); }, 1200);
+      } else if (data.status === 'failed') {
+        clearInterval(pollInterval);
+        if (badge) { badge.className = 'badge danger'; badge.innerText = 'FAILED'; }
+        if (stageText) stageText.innerText = 'Run failed: ' + (data.error || 'Unknown error');
+      }
+    })
+    .catch(() => {});
+}, 1800);
+{% endif %}
+
+async function deleteThisRun() {
+  if (!confirm("Are you sure you want to permanently delete this Attack Compass run and all its ranked triage leads?")) return;
+  try {
+    const res = await fetch("/compass/{{ run.id }}/delete", {
+      method: "POST",
+      headers: { "X-Requested-With": "XMLHttpRequest" }
+    });
+    if (res.ok) {
+      window.location.href = "/compass";
+    } else {
+      alert("Failed to delete compass run.");
+    }
+  } catch (err) {
+    alert("Network error while deleting compass run.");
+  }
+}
+</script>
+{% endblock %}

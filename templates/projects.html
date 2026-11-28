@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('proj_title') }} · {{ t('brand_title') }}{% endblock %}
+{% block crumb %}{{ t('nav_projects')|upper }}{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">{{ t('proj_eyebrow') }}</div>
+    <h1>{{ t('proj_title') }} <span class="count-bubble">{{ projects|length }}</span></h1>
+    <p>{{ t('proj_desc') }}</p>
+  </div>
+</div>
+
+<div class="projects-layout">
+  <!-- All Projects List -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">{{ t('proj_all_engagements') }}</div>
+        <h3>{{ t('proj_workspace_projects') }}</h3>
+      </div>
+    </div>
+
+    {% if projects %}
+    <div>
+      {% for p in projects %}
+      <div class="project-row">
+        <div class="project-symbol">{{ '%02d'|format(p.id) }}</div>
+        <div class="project-info">
+          <a href="/projects/{{ p.id }}" style="text-decoration:none;color:inherit;">
+            <b>{{ p.name }}</b>
+            <small>{{ p.description or t('proj_no_notes') }}</small>
+            <small style="color:var(--cyan);margin-top:4px;">{{ t('proj_created_at') }} {{ p.created_at }}</small>
+          </a>
+        </div>
+        <div class="project-metrics">
+          <b>{{ p.targets }}</b>
+          <small>{{ t('dash_targets_count')|upper }}</small>
+        </div>
+        <div class="project-metrics">
+          <b>{{ p.assets }}</b>
+          <small>{{ t('dash_assets_count')|upper }}</small>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-inline-start:12px;">
+          <a class="btn ghost" style="padding:5px 9px;font-size:11px;" href="/projects/{{ p.id }}">{{ t('proj_open') }}</a>
+          <form method="post" action="/projects/{{ p.id }}/delete" onsubmit="return confirm('{{ t('proj_delete_confirm').replace('{name}', p.name) }}');" style="display:inline;">
+            <button class="btn danger" style="padding:5px 8px;font-size:11px;" type="submit" title="Delete">🗑</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">
+      <div class="empty-icon">▤</div>
+      <b>{{ t('proj_empty_title') }}</b>
+      <p>{{ t('proj_empty_sub') }}</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Create New Project Form -->
+  <form class="panel create-form" method="post" action="/projects">
+    <div class="eyebrow">{{ t('proj_new_eng') }}</div>
+    <h3>{{ t('proj_create_title') }}</h3>
+
+    <label>{{ t('proj_name_label') }}</label>
+    <input name="name" placeholder="{{ t('proj_name_ph') }}" required maxlength="100">
+
+    <label>{{ t('proj_desc_label') }} <span style="float:right;font:9px var(--mono);color:var(--muted);">{{ t('proj_optional') }}</span></label>
+    <textarea name="description" placeholder="{{ t('proj_desc_ph') }}" rows="4"></textarea>
+
+    <button class="btn primary full" type="submit" style="margin-top:16px;">＋ {{ t('proj_submit_btn') }}</button>
+    <p class="panel-copy" style="margin-top:12px;font-size:11px;">{{ t('proj_storage_note') }}</p>
+  </form>
+</div>
+{% endblock %}

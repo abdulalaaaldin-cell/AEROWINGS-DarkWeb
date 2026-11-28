@@ -1,0 +1,278 @@
+{% extends 'base.html' %}
+{% block title %}Reconnaissance Hub · AeroWings{% endblock %}
+{% block crumb %}RECONNAISSANCE{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow" style="color:var(--cyan);font-weight:700;">EXTERNAL ATTACK SURFACE DISCOVERY</div>
+    <h1 style="display:flex;align-items:center;gap:12px;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
+      <span>Recon Hub</span>
+      <span class="badge" style="background:rgba(0,255,136,0.12);color:var(--cyan);border:1px solid rgba(0,255,136,0.3);">11 TOOLS INTEGRATED</span>
+    </h1>
+    <p>Automated multi-stage asset enumeration, certificate harvesting, protocol probing, and endpoint collection.</p>
+  </div>
+</div>
+
+<div class="two-col" style="grid-template-columns: 1.1fr 0.9fr;gap:20px;margin-bottom:28px;">
+  <!-- Launch Form -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">RECON DISPATCHER</div>
+        <h3>Run Reconnaissance Pipeline</h3>
+      </div>
+      <span class="badge" style="background:rgba(0,210,255,0.12);color:var(--blue);border:1px solid rgba(0,210,255,0.3);">PARALLEL WORKERS</span>
+    </div>
+
+    <form method="post" action="/recon/scan">
+      <div style="margin-bottom:16px;">
+        <label style="display:block;font-size:12px;font-weight:600;color:var(--text-bright);margin-bottom:6px;">Select Scope Target</label>
+        <select name="target_id" id="recon-target-select" onchange="window.location.href='/recon?target_id=' + this.value" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:6px;padding:10px 14px;color:var(--text-bright);font-size:13px;">
+          {% for t in targets %}
+          <option value="{{ t.id }}" {% if selected_target and selected_target.id == t.id %}selected{% endif %}>
+            {{ t.domain }} (Project: {{ t.project_name }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <label style="display:block;font-size:12px;font-weight:600;color:var(--text-bright);margin-bottom:6px;">Or Enter New Domain (Auto-Adds to Scope)</label>
+        <input type="text" name="domain" placeholder="e.g. example.com" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:6px;padding:10px 14px;color:var(--text-bright);font-family:var(--font-mono);font-size:13px;">
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <label style="display:block;font-size:12px;font-weight:600;color:var(--text-bright);margin-bottom:6px;">Reconnaissance Profile</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(0,255,136,0.04);border:1px solid rgba(0,255,136,0.25);border-radius:6px;cursor:pointer;">
+            <input type="radio" name="mode" value="fast" checked style="margin-top:3px;">
+            <div>
+              <b style="color:var(--cyan);font-size:12px;">Fast Recon (~45s)</b>
+              <div style="color:var(--text-dim);font-size:11px;">Subfinder + HTTPX + DNSX</div>
+            </div>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.02);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+            <input type="radio" name="mode" value="deep" style="margin-top:3px;">
+            <div>
+              <b style="color:var(--text-bright);font-size:12px;">Deep Recon (~3–5m)</b>
+              <div style="color:var(--text-dim);font-size:11px;">Full URLs, crawler & ports</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:12px;color:var(--text-dim);">
+          <input type="checkbox" name="authorized" value="yes" required style="margin-top:3px;">
+          <span>I confirm this target is in my authorized assessment scope.</span>
+        </label>
+      </div>
+
+      <button type="submit" class="btn primary" style="width:100%;padding:11px;font-size:13px;font-weight:700;">
+        ▶ Run Reconnaissance Pipeline
+      </button>
+    </form>
+  </div>
+
+  <!-- Active Status / Target Snapshot Panel -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">MONITORING</div>
+        <h3>{% if scan_active %}Active Recon Pipeline{% else %}Target Inventory Snapshot{% endif %}</h3>
+      </div>
+      {% if scan_active %}
+      <span class="badge running">IN PROGRESS</span>
+      {% else %}
+      <span class="badge ok">IDLE</span>
+      {% endif %}
+    </div>
+
+    {% if scan_active %}
+    <div id="recon-live-box" style="background:rgba(0,0,0,0.3);border:1px solid rgba(0,255,136,0.3);border-radius:8px;padding:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="pulse"></span>
+          <b id="recon-phase-text" style="color:var(--text-bright);font-size:13px;">Scanning in progress...</b>
+        </div>
+        <form method="post" action="/targets/{{ selected_target.id }}/cancel" style="margin:0;">
+          <button class="btn danger" style="padding:4px 10px;font-size:11px;" type="submit">⏹ Cancel</button>
+        </form>
+      </div>
+
+      <div style="width:100%;height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;margin-bottom:12px;">
+        <div id="recon-progress-bar" style="width:15%;height:100%;background:linear-gradient(90deg, #00ff88, #00d2ff);transition:width 0.4s ease;"></div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);">
+        <span>Assets collected: <b id="recon-live-assets" style="color:var(--cyan);">0</b></span>
+        <span>Elapsed: <span id="recon-live-elapsed" style="font-family:var(--font-mono);">0s</span></span>
+      </div>
+    </div>
+    {% else %}
+    <!-- Metrics Grid -->
+    <div class="stats-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+      <div class="stat-card" style="padding:12px;">
+        <div class="stat-top"><span>SUBDOMAINS</span><span style="color:var(--cyan);">●</span></div>
+        <strong style="font-size:22px;">{{ stats.subdomains }}</strong>
+      </div>
+      <div class="stat-card" style="padding:12px;">
+        <div class="stat-top"><span>LIVE HOSTS</span><span style="color:var(--blue);">●</span></div>
+        <strong style="font-size:22px;">{{ stats.live_hosts }}</strong>
+      </div>
+      <div class="stat-card" style="padding:12px;">
+        <div class="stat-top"><span>URLS & PATHS</span><span style="color:var(--orange);">●</span></div>
+        <strong style="font-size:22px;">{{ stats.urls }}</strong>
+      </div>
+      <div class="stat-card" style="padding:12px;">
+        <div class="stat-top"><span>PORTS</span><span style="color:var(--purple);">●</span></div>
+        <strong style="font-size:22px;">{{ stats.ports }}</strong>
+      </div>
+    </div>
+
+    {% if selected_target %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn primary" href="/compass?target_id={{ selected_target.id }}" style="font-size:11px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+        <span>Open in Attack Compass ↗</span>
+      </a>
+      <a class="btn ghost" href="/targets/{{ selected_target.id }}" style="font-size:11px;padding:6px 12px;">View Target Data Grid ↗</a>
+      <a class="btn ghost" href="/targets/{{ selected_target.id }}/export?format=txt" style="font-size:11px;padding:6px 10px;">⇣ Export TXT</a>
+      <a class="btn ghost" href="/targets/{{ selected_target.id }}/export?format=csv" style="font-size:11px;padding:6px 10px;">⇣ Export CSV</a>
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Discovered Assets Quick Browser -->
+<div class="panel" style="margin-bottom:28px;">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">ASSET INVENTORY</div>
+      <h3>Discovered Assets for {{ selected_target.domain if selected_target else 'Selected Target' }} <span class="count-bubble">{{ recent_assets|length }}</span></h3>
+    </div>
+    {% if selected_target %}
+    <a class="btn ghost" style="font-size:11px;" href="/targets/{{ selected_target.id }}">Open Complete Data Grid ({{ stats.subdomains + stats.live_hosts + stats.urls + stats.ports }} total) ↗</a>
+    {% endif %}
+  </div>
+
+  {% if recent_assets %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>KIND</th>
+          <th>ASSET VALUE</th>
+          <th>SOURCE MODULE</th>
+          <th>DISCOVERED AT</th>
+          <th style="text-align:right;">ACTION</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in recent_assets %}
+        <tr>
+          <td>
+            <span class="badge" style="font-size:10px;font-family:var(--font-mono);background:rgba(255,255,255,0.05);">{{ a.kind|upper }}</span>
+          </td>
+          <td>
+            <code style="font-size:12px;color:var(--cyan);font-family:var(--font-mono);">{{ a.value }}</code>
+          </td>
+          <td><span style="font-size:11px;color:var(--text-dim);">{{ a.source }}</span></td>
+          <td><small style="color:var(--text-dim);">{{ a.created_at }}</small></td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button class="btn ghost" style="padding:2px 8px;font-size:10px;" onclick="navigator.clipboard.writeText('{{ a.value }}');if(typeof showToast==='function'){showToast('Copied {{ a.value }}');}else{alert('Copied: {{ a.value }}');}">📋 Copy</button>
+            <button class="btn-chat-mini" style="margin-left:4px;" onclick="openItemChat({id:'recon_asset_{{ loop.index }}', type:'Recon Asset', title:'{{ a.value }}', subtitle:'{{ a.kind|upper }} via {{ a.source }}', data:{kind:'{{ a.kind }}', value:'{{ a.value }}', source:'{{ a.source }}', created_at:'{{ a.created_at }}'}})">&#x1F4AC; Chat</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty compact">
+    <div class="empty-icon">◎</div>
+    <b>No assets recorded for this target yet</b>
+    <p>Run Fast or Deep Recon above to discover subdomains, active hosts, and endpoints.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Recent Recon Scans Table -->
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <div class="eyebrow">EXECUTION AUDIT</div>
+      <h3>Recent Tool Scans</h3>
+    </div>
+  </div>
+
+  {% if recent_scans %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>TOOL ADAPTER</th>
+          <th>STATUS</th>
+          <th>COMMAND EXECUTED</th>
+          <th>STARTED AT</th>
+          <th>FINISHED AT</th>
+          <th style="text-align:right;">ACTION</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in recent_scans %}
+        <tr>
+          <td><b style="color:var(--text-bright);font-size:12px;">{{ s.tool }}</b></td>
+          <td>
+            <span class="badge {% if s.status == 'completed' %}ok{% elif s.status == 'running' %}running{% elif s.status == 'skipped' %}ghost{% else %}danger{% endif %}" style="font-size:10px;">{{ s.status|upper }}</span>
+          </td>
+          <td>
+            <code style="font-size:11px;color:var(--text-dim);font-family:var(--font-mono);max-width:340px;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ s.command or 'Internal module' }}</code>
+          </td>
+          <td><small style="color:var(--text-dim);">{{ s.started_at }}</small></td>
+          <td><small style="color:var(--text-dim);">{{ s.finished_at or 'In progress' }}</small></td>
+          <td style="text-align:right;">
+            <button class="btn-chat-mini" onclick="openItemChat({id:'recon_scan_{{ loop.index }}', type:'Recon Tool Scan', title:'{{ s.tool }} ({{ s.status|upper }})', subtitle:'{{ s.started_at }}', data:{tool:'{{ s.tool }}', status:'{{ s.status }}', command:{{ s.command|tojson|safe }}, started_at:'{{ s.started_at }}', finished_at:'{{ s.finished_at or '' }}'}})">&#x1F4AC; Chat</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty compact">
+    <div class="empty-icon">◷</div>
+    <b>No scans recorded yet</b>
+  </div>
+  {% endif %}
+</div>
+
+{% if scan_active and selected_target %}
+<script>
+const reconPoll = setInterval(() => {
+  fetch('/api/scan-status/{{ selected_target.id }}')
+    .then(r => r.json())
+    .then(data => {
+      const phase = document.getElementById('recon-phase-text');
+      const bar = document.getElementById('recon-progress-bar');
+      const count = document.getElementById('recon-live-assets');
+      const elapsed = document.getElementById('recon-live-elapsed');
+
+      if (phase && data.current_phase) phase.innerText = data.current_phase;
+      if (bar && data.progress_pct !== undefined) bar.style.width = data.progress_pct + '%';
+      if (count && data.assets_count !== undefined) count.innerText = data.assets_count;
+      if (elapsed && data.elapsed_seconds !== undefined) elapsed.innerText = data.elapsed_seconds + 's';
+
+      if (!data.active) {
+        clearInterval(reconPoll);
+        setTimeout(() => { window.location.reload(); }, 1200);
+      }
+    })
+    .catch(() => {});
+}, 1500);
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,612 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('settings_title') }} · AeroWings{% endblock %}
+{% block crumb %}{{ t('settings_crumb') }}{% endblock %}
+
+{% block content %}
+<style>
+  .settings-section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-bright);
+    letter-spacing: 0.5px;
+    margin: 24px 0 6px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .settings-section-desc {
+    color: var(--text-dim);
+    font-size: 12px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+
+  /* Lang Cards */
+  .lang-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .lang-card-option {
+    background: var(--panel);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+  .lang-card-option:hover {
+    border-color: var(--line-strong);
+    background: var(--panel-hover);
+    transform: translateY(-2px);
+  }
+  .lang-card-option.active-lang {
+    border-color: var(--cyan);
+    background: var(--panel-secondary);
+    box-shadow: 0 0 16px var(--cyan-glow);
+  }
+
+  .active-ribbon {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--cyan);
+    color: var(--bg);
+  }
+  [dir="rtl"] .active-ribbon {
+    right: auto;
+    left: 12px;
+  }
+
+  /* Theme Grid */
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+    margin-bottom: 28px;
+  }
+  .theme-card-option {
+    background: var(--panel);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 20px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+  .theme-card-option:hover {
+    border-color: var(--line-strong);
+    background: var(--panel-hover);
+    transform: translateY(-2px);
+  }
+  .theme-card-option.active-theme {
+    border-color: var(--cyan);
+    background: var(--panel-secondary);
+    box-shadow: 0 0 16px var(--cyan-glow);
+  }
+
+  .color-swatch-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .color-swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+  }
+
+  .preview-sandbox-card {
+    background: var(--panel);
+    border: 1.5px solid var(--line-strong);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+</style>
+
+<!-- Page Heading -->
+<div class="page-heading">
+  <div>
+    <div class="eyebrow" style="color:var(--cyan);font-weight:700;">{{ t('settings_eyebrow') }}</div>
+    <h1 style="display:flex;align-items:center;gap:12px;">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span>{{ t('settings_title') }}</span>
+    </h1>
+    <p>{{ t('settings_desc') }}</p>
+  </div>
+  <div>
+    <a href="/guidelines" class="btn primary" style="background:linear-gradient(135deg, var(--cyan), var(--blue));color:var(--panel);font-weight:700;display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:6px;text-decoration:none;box-shadow:0 0 12px var(--mint-border);">
+      <span>📖</span>
+      <span>{{ t('guide_btn_open') }}</span>
+    </a>
+  </div>
+</div>
+
+<!-- Platform Guidelines Banner -->
+<div class="panel" style="margin-bottom:28px;background:var(--panel-secondary);border:1.5px solid var(--border);border-radius:10px;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+  <div style="display:flex;align-items:center;gap:14px;">
+    <div style="font-size:28px;">📖</div>
+    <div>
+      <h4 style="margin:0 0 4px 0;font-size:15px;color:var(--text-bright);">{{ t('guide_card_title') }}</h4>
+      <p style="margin:0;font-size:12px;color:var(--text-dim);line-height:1.4;">{{ t('guide_card_desc') }}</p>
+    </div>
+  </div>
+  <a href="/guidelines" class="btn ghost" style="padding:8px 18px;font-size:12px;display:inline-flex;align-items:center;gap:6px;border-color:var(--cyan);color:var(--cyan);font-weight:700;">
+    <span>{{ t('guide_btn_open') }} →</span>
+  </a>
+</div>
+
+<!-- ======================================================== -->
+<!-- 1. LANGUAGE SELECTION                                    -->
+<!-- ======================================================== -->
+<div class="settings-section-title">
+  <span>🌐</span>
+  <span>{{ t('lang_section_title') }}</span>
+</div>
+<div class="settings-section-desc">{{ t('lang_section_desc') }}</div>
+
+<div class="lang-grid">
+  <!-- English Card -->
+  <div class="lang-card-option {% if active_lang == 'en' %}active-lang{% endif %}" onclick="setAppLang('en')">
+    {% if active_lang == 'en' %}
+    <span class="active-ribbon">✓ {{ t('active_badge') }}</span>
+    {% endif %}
+    <div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+        <span style="font-size:26px;">🇺🇸</span>
+        <div>
+          <h3 style="margin:0;font-size:16px;color:#fff;">{{ t('lang_en') }}</h3>
+          <small style="color:var(--text-dim);font-family:var(--mono);font-size:11px;">Standard English • LTR</small>
+        </div>
+      </div>
+      <p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:10px;">
+        {{ t('lang_en_desc') }}
+      </p>
+    </div>
+    <button type="button" class="btn {% if active_lang == 'en' %}primary{% else %}ghost{% endif %}" style="width:100%;margin-top:16px;font-weight:700;">
+      {% if active_lang == 'en' %}✓ {{ t('active_badge') }}{% else %}{{ t('btn_switch_to') }}{% endif %}
+    </button>
+  </div>
+
+  <!-- Arabic Card -->
+  <div class="lang-card-option {% if active_lang == 'ar' %}active-lang{% endif %}" onclick="setAppLang('ar')">
+    {% if active_lang == 'ar' %}
+    <span class="active-ribbon">✓ {{ t('active_badge') }}</span>
+    {% endif %}
+    <div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+        <span style="font-size:26px;">🇸🇦</span>
+        <div>
+          <h3 style="margin:0;font-size:16px;color:var(--cyan);">{{ t('lang_ar') }}</h3>
+          <small style="color:var(--text-dim);font-family:var(--mono);font-size:11px;">اللغة العربية • RTL</small>
+        </div>
+      </div>
+      <p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:10px;">
+        {{ t('lang_ar_desc') }}
+      </p>
+    </div>
+    <button type="button" class="btn {% if active_lang == 'ar' %}primary{% else %}ghost{% endif %}" style="width:100%;margin-top:16px;font-weight:700;">
+      {% if active_lang == 'ar' %}✓ {{ t('active_badge') }}{% else %}{{ t('btn_switch_to') }}{% endif %}
+    </button>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- 2. THEME SELECTION (3 Distinct Aesthetics)               -->
+<!-- ======================================================== -->
+<div class="settings-section-title">
+  <span>🎨</span>
+  <span>{{ t('theme_section_title') }}</span>
+</div>
+<div class="settings-section-desc">{{ t('theme_section_desc') }}</div>
+
+<div class="theme-grid">
+  <!-- 1. Default Cyber Blue Theme -->
+  <div class="theme-card-option {% if active_theme == 'default' %}active-theme{% endif %}" data-theme-val="default" onclick="setAppTheme('default')">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <span style="font-size:22px;">🔵</span>
+        <div>
+          <h3 style="margin:0;font-size:16px;color:#58a6ff;">{{ t('theme_default_name') }}</h3>
+          <small style="color:var(--text-dim);font-family:var(--mono);font-size:11px;">{{ t('theme_default_sub') }}</small>
+        </div>
+      </div>
+      <p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:10px;">
+        {{ t('theme_default_desc') }}
+      </p>
+
+      <div class="color-swatch-row">
+        <span class="color-swatch" style="background:#070a0f;" title="#070a0f"></span>
+        <span class="color-swatch" style="background:#0e1520;" title="#0e1520"></span>
+        <span class="color-swatch" style="background:#58a6ff;box-shadow:0 0 10px #58a6ff;" title="#58a6ff"></span>
+        <span class="color-swatch" style="background:#50fa7b;" title="#50fa7b"></span>
+      </div>
+    </div>
+
+    <button type="button" class="btn {% if active_theme == 'default' %}primary{% else %}ghost{% endif %} btn-apply-theme" style="width:100%;margin-top:16px;font-weight:700;">
+      {% if active_theme == 'default' %}✓ {{ t('theme_active_badge') }}{% else %}{{ t('btn_apply_theme') }}{% endif %}
+    </button>
+  </div>
+
+  <!-- 2. Telegram Matrix Green Theme -->
+  <div class="theme-card-option {% if active_theme == 'telegram' %}active-theme{% endif %}" data-theme-val="telegram" onclick="setAppTheme('telegram')">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <span style="font-size:22px;">🟢</span>
+        <div>
+          <h3 style="margin:0;font-size:16px;color:#00ff88;">{{ t('theme_telegram_name') }}</h3>
+          <small style="color:var(--text-dim);font-family:var(--mono);font-size:11px;">{{ t('theme_telegram_sub') }}</small>
+        </div>
+      </div>
+      <p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:10px;">
+        {{ t('theme_telegram_desc') }}
+      </p>
+
+      <div class="color-swatch-row">
+        <span class="color-swatch" style="background:#050b07;" title="#050b07"></span>
+        <span class="color-swatch" style="background:#0b1a10;" title="#0b1a10"></span>
+        <span class="color-swatch" style="background:#00ff88;box-shadow:0 0 10px #00ff88;" title="#00ff88"></span>
+        <span class="color-swatch" style="background:#38bdf8;" title="#38bdf8"></span>
+      </div>
+    </div>
+
+    <button type="button" class="btn {% if active_theme == 'telegram' %}primary{% else %}ghost{% endif %} btn-apply-theme" style="width:100%;margin-top:16px;font-weight:700;">
+      {% if active_theme == 'telegram' %}✓ {{ t('theme_active_badge') }}{% else %}{{ t('btn_apply_theme') }}{% endif %}
+    </button>
+  </div>
+
+  <!-- 3. Crimson Burgundy Wine Theme -->
+  <div class="theme-card-option {% if active_theme == 'crimson' %}active-theme{% endif %}" data-theme-val="crimson" onclick="setAppTheme('crimson')">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <span style="font-size:22px;">🍷</span>
+        <div>
+          <h3 style="margin:0;font-size:16px;color:#ff2a5f;">{{ t('theme_crimson_name') }}</h3>
+          <small style="color:var(--text-dim);font-family:var(--mono);font-size:11px;">{{ t('theme_crimson_sub') }}</small>
+        </div>
+      </div>
+      <p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:10px;">
+        {{ t('theme_crimson_desc') }}
+      </p>
+
+      <div class="color-swatch-row">
+        <span class="color-swatch" style="background:#0a0407;" title="#0a0407"></span>
+        <span class="color-swatch" style="background:#1b0a12;" title="#1b0a12"></span>
+        <span class="color-swatch" style="background:#ff2a5f;box-shadow:0 0 10px #ff2a5f;" title="#ff2a5f"></span>
+        <span class="color-swatch" style="background:#38bdf8;" title="#38bdf8"></span>
+      </div>
+    </div>
+
+    <button type="button" class="btn {% if active_theme == 'crimson' %}primary{% else %}ghost{% endif %} btn-apply-theme" style="width:100%;margin-top:16px;font-weight:700;">
+      {% if active_theme == 'crimson' %}✓ {{ t('theme_active_badge') }}{% else %}{{ t('btn_apply_theme') }}{% endif %}
+    </button>
+  </div>
+
+  <!-- 4. Cyberpunk OLED Neon Theme -->
+  <div class="theme-card-option {% if active_theme == 'cyberpunk' %}active-theme{% endif %}" data-theme-val="cyberpunk" onclick="setAppTheme('cyberpunk')">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <span style="font-size:22px;">⚡</span>
+        <div>
+          <h3 style="margin:0;font-size:16px;color:#a855f7;">{{ t('theme_cyberpunk_name') }}</h3>
+          <small style="color:var(--text-dim);font-family:var(--mono);font-size:11px;">{{ t('theme_cyberpunk_sub') }}</small>
+        </div>
+      </div>
+      <p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:10px;">
+        {{ t('theme_cyberpunk_desc') }}
+      </p>
+
+      <div class="color-swatch-row">
+        <span class="color-swatch" style="background:#030206;" title="#030206"></span>
+        <span class="color-swatch" style="background:#0d081c;" title="#0d081c"></span>
+        <span class="color-swatch" style="background:#a855f7;box-shadow:0 0 10px #a855f7;" title="#a855f7"></span>
+        <span class="color-swatch" style="background:#06b6d4;" title="#06b6d4"></span>
+      </div>
+    </div>
+
+    <button type="button" class="btn {% if active_theme == 'cyberpunk' %}primary{% else %}ghost{% endif %} btn-apply-theme" style="width:100%;margin-top:16px;font-weight:700;">
+      {% if active_theme == 'cyberpunk' %}✓ {{ t('theme_active_badge') }}{% else %}{{ t('btn_apply_theme') }}{% endif %}
+    </button>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- 3. LIVE PREVIEW SANDBOX                                  -->
+<!-- ======================================================== -->
+<div class="preview-sandbox-card">
+  <div class="panel-head" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+    <div>
+      <div class="eyebrow" style="color:var(--cyan);font-weight:700;">{{ t('sandbox_title') }}</div>
+      <h3 style="margin-top:2px;">{{ t('sandbox_sub') }}</h3>
+    </div>
+    <span class="badge" style="background:var(--mint-bg);border:1px solid var(--mint-border);color:var(--cyan);font-family:var(--mono);font-size:11px;padding:4px 10px;">
+      {{ t('theme_active_badge') }}
+    </span>
+  </div>
+
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:20px;">
+    <button class="btn primary" style="padding:9px 18px;">{{ t('sandbox_primary') }}</button>
+    <button class="btn ghost" style="padding:9px 18px;">{{ t('sandbox_ghost') }}</button>
+    <button class="btn danger" style="padding:9px 18px;">{{ t('sandbox_danger') }}</button>
+    <span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);">{{ t('sandbox_active') }}</span>
+    <span class="badge" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);">{{ t('sandbox_alert') }}</span>
+  </div>
+
+  <!-- Sample Input & Data Table -->
+  <div style="display:flex;gap:10px;margin-bottom:20px;">
+    <input type="text" placeholder="{{ t('sandbox_input_placeholder') }}" value="target.internal.corp" style="flex:1;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;padding:10px 14px;color:var(--text);font-family:var(--mono);font-size:13px;outline:none;">
+    <button class="btn primary" style="padding:10px 20px;">{{ t('sandbox_search') }}</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>{{ t('sandbox_th_target') }}</th>
+          <th>{{ t('sandbox_th_status') }}</th>
+          <th>{{ t('sandbox_th_port') }}</th>
+          <th>{{ t('sandbox_th_source') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="color:var(--cyan);font-family:var(--mono);">01</td>
+          <td><strong style="color:var(--cyan);font-family:var(--mono);">reconforge-telemetry.mil</strong></td>
+          <td><span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);">{{ t('ready') }}</span></td>
+          <td style="font-family:var(--mono);">443 / HTTPS</td>
+          <td style="color:var(--text-dim);">Automated Pipeline Monitor</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- 4. TELEGRAM ALERTS & WEBHOOK CONFIGURATION               -->
+<!-- ======================================================== -->
+<div class="panel" style="margin-bottom:28px;">
+  <div class="panel-head" style="margin-bottom:16px;">
+    <div>
+      <div class="eyebrow" style="color:var(--cyan);font-weight:700;">{{ t('telegram_section_title') }}</div>
+      <h3 style="margin-top:2px;">{{ t('telegram_section_desc') }}</h3>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:20px;">
+    <div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:12px;font-weight:700;color:var(--text-bright);margin-bottom:6px;">{{ t('telegram_bot_token_lbl') }}</label>
+        <input type="text" id="tg-bot-token" placeholder="{{ t('telegram_bot_token_ph') }}" style="width:100%;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;padding:10px 14px;color:var(--text);font-family:var(--mono);font-size:13px;outline:none;">
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <label style="display:block;font-size:12px;font-weight:700;color:var(--text-bright);margin-bottom:6px;">{{ t('telegram_chat_id_lbl') }}</label>
+        <input type="text" id="tg-chat-id" placeholder="{{ t('telegram_chat_id_ph') }}" style="width:100%;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;padding:10px 14px;color:var(--text);font-family:var(--mono);font-size:13px;outline:none;">
+      </div>
+    </div>
+
+    <div>
+      <div style="background:var(--panel-secondary);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:16px;">
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:12px;color:var(--text-bright);margin-bottom:10px;">
+          <input type="checkbox" id="tg-alert-scans" checked style="accent-color:var(--cyan);width:16px;height:16px;">
+          <span>{{ t('telegram_alert_scans') }}</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:12px;color:var(--text-bright);margin:0;">
+          <input type="checkbox" id="tg-alert-leaks" checked style="accent-color:var(--cyan);width:16px;height:16px;">
+          <span>{{ t('telegram_alert_leaks') }}</span>
+        </label>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="btn primary" onclick="saveTelegramSettings()" style="padding:9px 18px;font-weight:700;">
+          💾 {{ t('telegram_save_btn') }}
+        </button>
+        <button type="button" class="btn ghost" onclick="testTelegramAlert()" style="padding:9px 18px;">
+          🚀 {{ t('telegram_test_btn') }}
+        </button>
+      </div>
+      <div id="tg-feedback" style="display:none;margin-top:10px;font-size:12px;font-weight:600;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- 5. SYSTEM ARCHITECTURE & DUAL-PORT STATUS                -->
+<!-- ======================================================== -->
+<div class="panel">
+  <div class="panel-head" style="margin-bottom:16px;">
+    <div>
+      <div class="eyebrow" style="color:var(--cyan);font-weight:700;">{{ t('arch_title') }}</div>
+      <h3 style="margin-top:2px;">{{ t('arch_sub') }}</h3>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:16px;">
+    <div style="background:var(--panel-secondary);border:1px solid var(--line);border-radius:8px;padding:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-weight:700;color:#fff;">🎯 {{ t('arch_recon_title') }}</span>
+        <span class="badge" style="background:rgba(0,210,255,0.15);color:var(--blue);border:1px solid var(--blue-border);">PORT {{ recon_port }}</span>
+      </div>
+      <p style="font-size:11px;color:var(--text-dim);margin:0 0 10px 0;">{{ t('arch_recon_desc') }}</p>
+      <a href="http://127.0.0.1:{{ recon_port }}/" class="btn ghost" style="padding:5px 12px;font-size:11px;display:inline-block;">{{ t('btn_open_portal') }}</a>
+    </div>
+
+    <div style="background:var(--panel-secondary);border:1px solid var(--line);border-radius:8px;padding:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-weight:700;color:var(--red);">🛑 {{ t('arch_darkweb_title') }}</span>
+      </div>
+      <p style="font-size:11px;color:var(--text-dim);margin:0 0 10px 0;">{{ t('arch_darkweb_desc') }}</p>
+      <a href="http://127.0.0.1:{{ darkweb_port }}/darkweb" class="btn ghost" style="padding:5px 12px;font-size:11px;display:inline-block;">{{ t('btn_open_portal') }}</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const _TRANSLATIONS = {{ translations_json|safe if translations_json else '{}' }};
+function _t(key, fallback) {
+  return _TRANSLATIONS[key] || fallback || key;
+}
+
+// Set Theme Handler
+function setAppTheme(theme) {
+  if (['default', 'telegram', 'crimson', 'cyberpunk'].indexOf(theme) === -1) return;
+
+  // Immediate visual application
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('reconforge_theme', theme);
+  document.cookie = 'reconforge_theme=' + encodeURIComponent(theme) + '; path=/; max-age=31536000; SameSite=Lax';
+
+  // Update card active classes
+  document.querySelectorAll('.theme-card-option').forEach(c => c.classList.remove('active-theme'));
+  const activeCard = document.querySelector(`.theme-card-option[data-theme-val="${theme}"]`);
+  if (activeCard) activeCard.classList.add('active-theme');
+
+  // Update button texts
+  document.querySelectorAll('.theme-card-option').forEach(c => {
+    const btn = c.querySelector('.btn-apply-theme');
+    const val = c.getAttribute('data-theme-val');
+    if (btn) {
+      if (val === theme) {
+        btn.className = 'btn primary btn-apply-theme';
+        btn.textContent = '✓ ' + _t('theme_active_badge', 'Active Theme');
+      } else {
+        btn.className = 'btn ghost btn-apply-theme';
+        btn.textContent = _t('btn_apply_theme', 'Apply Theme');
+      }
+    }
+  });
+
+  // Persist to server
+  fetch('/api/set-theme', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({theme: theme})
+  }).then(() => {
+    fetch('http://127.0.0.1:{{ darkweb_port }}/darkweb/api/set-theme', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({theme: theme}),
+      mode: 'no-cors'
+    }).catch(()=>{});
+  }).catch(e => console.error('Theme sync error:', e));
+}
+
+// Set Language Handler
+function setAppLang(lang) {
+  if (['en', 'ar'].indexOf(lang) === -1) return;
+
+  document.documentElement.setAttribute('data-lang', lang);
+  document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+  localStorage.setItem('reconforge_lang', lang);
+  document.cookie = 'reconforge_lang=' + encodeURIComponent(lang) + '; path=/; max-age=31536000; SameSite=Lax';
+
+  fetch('/api/set-lang', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({lang: lang})
+  }).then(() => {
+    fetch('http://127.0.0.1:{{ darkweb_port }}/darkweb/api/set-lang', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({lang: lang}),
+      mode: 'no-cors'
+    }).catch(()=>{});
+    window.location.reload();
+  }).catch(() => window.location.reload());
+}
+
+// Load Telegram Config on Page Load
+document.addEventListener('DOMContentLoaded', () => {
+  fetch('/api/telegram-config')
+    .then(r => r.json())
+    .then(cfg => {
+      if (cfg) {
+        if (cfg.bot_token) document.getElementById('tg-bot-token').value = cfg.bot_token;
+        if (cfg.chat_id) document.getElementById('tg-chat-id').value = cfg.chat_id;
+        document.getElementById('tg-alert-scans').checked = (cfg.alert_scans !== false);
+        document.getElementById('tg-alert-leaks').checked = (cfg.alert_leaks !== false);
+      }
+    }).catch(()=>{});
+});
+
+function saveTelegramSettings() {
+  const token = document.getElementById('tg-bot-token').value.trim();
+  const cid = document.getElementById('tg-chat-id').value.trim();
+  const alertScans = document.getElementById('tg-alert-scans').checked;
+  const alertLeaks = document.getElementById('tg-alert-leaks').checked;
+  const fb = document.getElementById('tg-feedback');
+
+  fetch('/api/telegram-config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      bot_token: token,
+      chat_id: cid,
+      alert_scans: alertScans,
+      alert_leaks: alertLeaks
+    })
+  }).then(r => r.json()).then(res => {
+    fb.style.display = 'block';
+    fb.style.color = 'var(--cyan)';
+    fb.innerText = '✓ Settings successfully saved!';
+    setTimeout(() => { fb.style.display = 'none'; }, 3000);
+  }).catch(e => {
+    fb.style.display = 'block';
+    fb.style.color = 'var(--red)';
+    fb.innerText = 'Error saving settings: ' + e;
+  });
+}
+
+function testTelegramAlert() {
+  const token = document.getElementById('tg-bot-token').value.trim();
+  const cid = document.getElementById('tg-chat-id').value.trim();
+  const fb = document.getElementById('tg-feedback');
+
+  fb.style.display = 'block';
+  fb.style.color = 'var(--text-dim)';
+  fb.innerText = 'Sending test notification to Telegram...';
+
+  fetch('/api/telegram-test', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      bot_token: token,
+      chat_id: cid
+    })
+  }).then(r => r.json()).then(res => {
+    if (res.success) {
+      fb.style.color = 'var(--cyan)';
+      fb.innerText = '✓ ' + (res.message || 'Notification sent successfully!');
+    } else {
+      fb.style.color = 'var(--red)';
+      fb.innerText = '⚠️ ' + (res.message || 'Failed to send message');
+    }
+  }).catch(e => {
+    fb.style.color = 'var(--red)';
+    fb.innerText = 'Connection error: ' + e;
+  });
+}
+</script>
+{% endblock %}

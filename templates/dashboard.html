@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('dash_title') }} · {{ t('brand_title') }}{% endblock %}
+{% block crumb %}{{ t('nav_dashboard')|upper }}{% endblock %}
+
+{% block content %}
+<!-- Dashboard Hero Operations Deck -->
+<div class="hero" style="position:relative;overflow:hidden;background:var(--panel);border:1px solid var(--line-strong);box-shadow:0 8px 24px rgba(0,0,0,0.4);border-radius:10px;padding:24px;">
+  <div style="position:relative;z-index:2;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:8px;">
+      <div class="eyebrow" style="color:var(--cyan);font-weight:700;letter-spacing:1.5px;display:inline-flex;align-items:center;gap:8px;">
+        <span class="pulse" style="width:8px;height:8px;background:var(--cyan);border-radius:50%;display:inline-block;"></span>
+        {{ t('dash_eyebrow') }}
+      </div>
+      <div class="top-scan-pill" style="margin:0;font-size:11px;">
+        <span class="pulse" style="background:var(--cyan);"></span>
+        <span style="color:var(--cyan);font-weight:700;">{{ t('dash_engines_ready') }}</span>
+      </div>
+    </div>
+
+    <h1 style="font-size:28px;margin:6px 0 10px;">{{ t('dash_title') }}</h1>
+    <p style="color:var(--text-dim);font-size:13px;max-width:760px;margin-bottom:18px;line-height:1.5;">
+      {{ t('dash_hero_desc') }}
+    </p>
+
+    <!-- Quick Action Launcher Bar -->
+    <div class="hero-actions" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      <a class="btn primary" href="http://127.0.0.1:{{ recon_port }}/projects" style="font-weight:700;padding:8px 16px;">＋ {{ t('dash_action_new_scope') }}</a>
+      <a class="btn ghost" href="http://127.0.0.1:{{ recon_port }}/recon" style="padding:8px 14px;">
+        <span style="color:var(--blue);">◎</span> {{ t('dash_action_recon') }}
+      </a>
+      <a class="btn ghost" href="http://127.0.0.1:{{ recon_port }}/compass" style="padding:8px 14px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-inline-end:4px;"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+        {{ t('dash_action_compass') }}
+      </a>
+      <a class="btn ghost" href="http://127.0.0.1:{{ recon_port }}/fuzzing" style="padding:8px 14px;">
+        <span style="color:var(--cyan);">⚡</span> {{ t('dash_action_fuzzing') }}
+      </a>
+      <a class="btn ghost" href="http://127.0.0.1:{{ recon_port }}/history" style="padding:8px 14px;">
+        <span>◷</span> {{ t('dash_action_history') }}
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Telemetry Stats Grid -->
+<div class="stats-grid" style="margin-top:20px;">
+  <div class="stat-card" style="border-top:2px solid var(--blue);">
+    <div class="stat-top">
+      <span>{{ t('dash_stat_engagements') }}</span>
+      <span class="stat-icon" style="color:var(--blue);">▤</span>
+    </div>
+    <strong style="color:var(--text);">{{ stats.projects }}</strong>
+    <div class="stat-foot">{{ t('dash_stat_engagements_sub') }}</div>
+  </div>
+
+  <div class="stat-card" style="border-top:2px solid var(--cyan);">
+    <div class="stat-top">
+      <span>{{ t('dash_stat_targets') }}</span>
+      <span class="stat-icon" style="color:var(--cyan);">◎</span>
+    </div>
+    <strong style="color:var(--text);">{{ stats.targets }}</strong>
+    <div class="stat-foot">{{ t('dash_stat_targets_sub') }}</div>
+  </div>
+
+  <div class="stat-card" style="border-top:2px solid var(--orange);">
+    <div class="stat-top">
+      <span>{{ t('dash_stat_assets') }}</span>
+      <span class="stat-icon" style="color:var(--orange);">⌘</span>
+    </div>
+    <strong style="color:var(--cyan);">{{ stats.assets }}</strong>
+    <div class="stat-foot">{{ t('dash_stat_assets_sub') }}</div>
+  </div>
+
+  <div class="stat-card" style="border-top:2px solid var(--purple);">
+    <div class="stat-top">
+      <span>{{ t('dash_stat_executions') }}</span>
+      <span class="stat-icon" style="color:var(--purple);">◷</span>
+    </div>
+    <strong style="color:var(--text);">{{ stats.scans }}</strong>
+    <div class="stat-foot">{{ t('dash_stat_executions_sub') }}</div>
+  </div>
+</div>
+
+<!-- Attack Surface Composition Bar -->
+{% set total_b = stats.breakdown.subdomains + stats.breakdown.live_hosts + stats.breakdown.urls + stats.breakdown.ports %}
+<div class="breakdown-box" style="margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 20px;">
+  <div class="breakdown-head">
+    <div>
+      <div class="eyebrow">{{ t('dash_profile_eyebrow') }}</div>
+      <h3 style="margin-top:4px;">{{ t('dash_profile_title') }}</h3>
+    </div>
+    <span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);font-weight:700;">{{ total_b }} {{ t('dash_total_assets') }}</span>
+  </div>
+
+  {% if total_b > 0 %}
+  <div class="breakdown-bar" style="height:12px;border-radius:6px;overflow:hidden;background:var(--panel-secondary);margin:14px 0;">
+    <div class="breakdown-seg subdomains" style="width: {{ (stats.breakdown.subdomains / total_b * 100)|round(1) }}%;background:var(--cyan);" title="{{ t('dash_subdomains') }}: {{ stats.breakdown.subdomains }}"></div>
+    <div class="breakdown-seg hosts" style="width: {{ (stats.breakdown.live_hosts / total_b * 100)|round(1) }}%;background:var(--blue);" title="{{ t('dash_hosts') }}: {{ stats.breakdown.live_hosts }}"></div>
+    <div class="breakdown-seg urls" style="width: {{ (stats.breakdown.urls / total_b * 100)|round(1) }}%;background:var(--orange);" title="{{ t('dash_endpoints') }}: {{ stats.breakdown.urls }}"></div>
+    <div class="breakdown-seg ports" style="width: {{ (stats.breakdown.ports / total_b * 100)|round(1) }}%;background:var(--purple);" title="{{ t('dash_ports') }}: {{ stats.breakdown.ports }}"></div>
+  </div>
+
+  <div class="breakdown-legend" style="display:flex;gap:18px;flex-wrap:wrap;font-size:12px;">
+    <div class="legend-item" style="display:flex;align-items:center;gap:6px;">
+      <span class="legend-dot" style="width:9px;height:9px;border-radius:50%;background:var(--cyan);display:inline-block;"></span>
+      <span>{{ t('dash_subdomains') }}: <b style="color:var(--cyan);">{{ stats.breakdown.subdomains }}</b></span>
+    </div>
+    <div class="legend-item" style="display:flex;align-items:center;gap:6px;">
+      <span class="legend-dot" style="width:9px;height:9px;border-radius:50%;background:var(--blue);display:inline-block;"></span>
+      <span>{{ t('dash_hosts') }}: <b style="color:var(--blue);">{{ stats.breakdown.live_hosts }}</b></span>
+    </div>
+    <div class="legend-item" style="display:flex;align-items:center;gap:6px;">
+      <span class="legend-dot" style="width:9px;height:9px;border-radius:50%;background:var(--orange);display:inline-block;"></span>
+      <span>{{ t('dash_endpoints') }}: <b style="color:var(--orange);">{{ stats.breakdown.urls }}</b></span>
+    </div>
+    <div class="legend-item" style="display:flex;align-items:center;gap:6px;">
+      <span class="legend-dot" style="width:9px;height:9px;border-radius:50%;background:var(--purple);display:inline-block;"></span>
+      <span>{{ t('dash_ports') }}: <b style="color:var(--purple);">{{ stats.breakdown.ports }}</b></span>
+    </div>
+  </div>
+  {% else %}
+  <p class="panel-copy" style="margin-top:12px;color:var(--text-dim);font-size:12px;">{{ t('dash_empty_assets') }}</p>
+  {% endif %}
+</div>
+
+<!-- Lower Deck: Projects & Recent Activity -->
+<div class="two-col" style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+  <!-- Left: Active Engagements -->
+  <div class="panel" style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;">
+    <div class="panel-head" style="margin-bottom:14px;">
+      <div>
+        <div class="eyebrow">{{ t('dash_scoped_engagements') }}</div>
+        <h3 style="margin-top:4px;">{{ t('dash_active_projects') }}</h3>
+      </div>
+      <a class="text-link" href="http://127.0.0.1:{{ recon_port }}/projects" style="color:var(--cyan);font-size:11px;text-decoration:none;font-weight:600;">{{ t('dash_view_all_projects') }}</a>
+    </div>
+
+    {% if projects %}
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      {% for p in projects %}
+      <a class="project-row" href="http://127.0.0.1:{{ recon_port }}/projects/{{ p.id }}" style="display:flex;align-items:center;padding:10px 12px;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;text-decoration:none;transition:all 0.15s ease;">
+        <div class="project-symbol" style="width:32px;height:32px;border-radius:6px;background:var(--mint-bg);border:1px solid var(--mint-border);color:var(--cyan);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;margin-inline-end:12px;flex-shrink:0;">
+          {{ '%02d'|format(p.id) }}
+        </div>
+        <div class="project-info" style="flex:1;min-width:0;">
+          <b style="color:var(--text);font-size:13px;display:block;">{{ p.name }}</b>
+          <small style="color:var(--text-dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">{{ p.description or t('dash_no_scope_notes') }}</small>
+        </div>
+        <div class="project-metrics" style="text-align:inherit;margin-inline-start:12px;">
+          <span class="badge" style="background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border);font-size:10px;padding:2px 6px;border-radius:4px;">{{ p.targets }} {{ t('dash_targets_count') }}</span>
+          <span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);font-size:10px;padding:2px 6px;border-radius:4px;margin-inline-start:4px;">{{ p.assets }} {{ t('dash_assets_count') }}</span>
+        </div>
+        <span style="color:var(--cyan);font-size:14px;margin-inline-start:10px;">↗</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty" style="padding:30px;text-align:center;">
+      <div class="empty-icon" style="font-size:24px;margin-bottom:8px;">⌘</div>
+      <b style="color:var(--text);">{{ t('dash_create_first_eng') }}</b>
+      <p style="color:var(--text-dim);font-size:12px;margin:6px 0 14px;">{{ t('dash_create_first_eng_sub') }}</p>
+      <a class="btn primary" href="http://127.0.0.1:{{ recon_port }}/projects">＋ {{ t('dash_create_project_btn') }}</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right: Activity Stream -->
+  <div class="panel" style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;">
+    <div class="panel-head" style="margin-bottom:14px;">
+      <div>
+        <div class="eyebrow">{{ t('dash_audit_telemetry') }}</div>
+        <h3 style="margin-top:4px;">{{ t('dash_recent_activity') }}</h3>
+      </div>
+      <a class="text-link" href="http://127.0.0.1:{{ recon_port }}/history" style="color:var(--cyan);font-size:11px;text-decoration:none;font-weight:600;">{{ t('dash_view_full_history') }}</a>
+    </div>
+
+    {% if recent %}
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      {% for s in recent %}
+      <div class="project-row" style="display:flex;align-items:center;padding:10px 12px;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;">
+        <div class="project-symbol" style="width:32px;height:32px;border-radius:6px;background:var(--panel);border:1px solid var(--line);color:var(--cyan);display:flex;align-items:center;justify-content:center;font-size:12px;margin-inline-end:12px;flex-shrink:0;">⌁</div>
+        <div class="project-info" style="flex:1;min-width:0;">
+          <b style="color:var(--text);font-size:12px;display:block;">{{ s.tool }}</b>
+          <small style="color:var(--text-dim);font-size:11px;display:block;">{{ s.domain }} · {{ s.started_at }}</small>
+        </div>
+        <span class="tag {{ 'good' if s.status=='completed' else ('warn' if s.status=='running' else 'error') }}" style="font-size:10px;padding:2px 8px;">
+          {{ s.status }}
+        </span>
+        <button class="btn-chat-mini" style="margin-left:8px;" title="Open AI Chat for this scan activity" onclick="openItemChat({id:'dash_scan_{{ loop.index }}', type:'Scan Activity', title:'{{ s.tool }} on {{ s.domain }}', subtitle:'{{ s.started_at }}', data:{tool:'{{ s.tool }}', domain:'{{ s.domain }}', status:'{{ s.status }}', started_at:'{{ s.started_at }}'}})">&#x1F4AC;</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty compact" style="padding:30px;text-align:center;">
+      <div class="empty-icon" style="font-size:24px;margin-bottom:8px;">◷</div>
+      <b style="color:var(--text);">{{ t('dash_no_scans') }}</b>
+      <p style="color:var(--text-dim);font-size:12px;margin-top:6px;">{{ t('dash_no_scans_sub') }}</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

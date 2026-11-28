@@ -1,0 +1,1242 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('dw_header_title') }} · AeroWings{% endblock %}
+{% block crumb %}{{ t('darkweb_crumb') }}{% endblock %}
+
+{% block content %}
+<style>
+  .view-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 12px;
+  }
+  .view-tab-btn {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    padding: 8px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .view-tab-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .view-tab-btn.active {
+    background: var(--mint-bg);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .view-section {
+    display: none;
+  }
+  .view-section.active {
+    display: block;
+  }
+  .pass-blur {
+    filter: blur(5px);
+    transition: filter 0.2s ease;
+    user-select: none;
+    cursor: pointer;
+    background: var(--orange-bg);
+    border: 1px solid var(--orange-border);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--orange);
+  }
+  .pass-blur:hover {
+    filter: blur(0);
+  }
+  .copy-td {
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .copy-td:hover {
+    background: var(--mint-bg) !important;
+  }
+  .copied-flash {
+    background: var(--cyan-glow) !important;
+    color: #fff !important;
+  }
+  .stat-card.clickable {
+    cursor: pointer;
+  }
+  .stat-card.clickable:hover {
+    border-color: var(--cyan);
+    box-shadow: 0 0 15px var(--cyan-glow);
+  }
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(4px);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+  }
+  .modal-box {
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    width: 90%;
+    max-width: 600px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.8);
+  }
+  .modal-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-domain-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .modal-domain-item:hover {
+    background: var(--mint-bg);
+    color: var(--cyan);
+  }
+  /* User Checker Result */
+  .result-card {
+    margin-top: 24px;
+    padding: 20px;
+    border-radius: 8px;
+    display: none;
+    text-align: inherit;
+  }
+  .result-card.leaked {
+    background: var(--red-bg);
+    border: 1px solid var(--red-border);
+    color: var(--red);
+  }
+  .result-card.safe {
+    background: var(--mint-bg);
+    border: 1px solid var(--mint-border);
+    color: var(--cyan);
+  }
+</style>
+
+<!-- Top Heading -->
+<div class="page-heading">
+  <div>
+    <div class="eyebrow" style="color:var(--red);font-weight:700;">{{ t('dw_header_eyebrow') }}</div>
+    <h1 style="display:flex;align-items:center;gap:12px;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"></path>
+        <path d="M12 6a6 6 0 1 0 6 6 6 6 0 0 0-6-6zm0 10a4 4 0 1 1 4-4 4 4 0 0 1-4 4z"></path>
+      </svg>
+      <span>{{ t('dw_header_title') }}</span>
+    </h1>
+    <p>{{ t('dw_header_desc') }}</p>
+  </div>
+</div>
+
+<!-- Top Ingestion Control Panel (Always Visible at Top) -->
+<div class="panel" style="margin-bottom:24px;border:1.5px solid var(--line-strong);background:var(--panel);box-shadow:0 6px 20px rgba(0,0,0,0.4);">
+  <div class="panel-head" style="margin-bottom:12px;">
+    <div>
+      <div class="eyebrow" style="color:var(--cyan);font-weight:700;">{{ t('dw_ingest_panel') }}</div>
+      <h3 style="margin-top:2px;">📁 {{ t('dw_ingest_title') }}</h3>
+    </div>
+    <span class="badge" style="background:var(--mint-bg);color:var(--cyan);border:1px solid var(--mint-border);">{{ t('dw_active_parser') }}</span>
+  </div>
+
+  <!-- Real-time Ingestion Progress Bar (0% to 100%) -->
+  <div id="ingest-progress-container" style="display:none;margin-bottom:16px;background:var(--panel-secondary);border:1.5px solid var(--line);border-radius:8px;padding:14px 18px;box-shadow:inset 0 1px 4px rgba(0,0,0,0.5);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="pulse" id="ingest-pulse" style="background:var(--cyan);display:inline-block;width:10px;height:10px;border-radius:50%;"></span>
+        <strong id="ingest-progress-stage" style="font-family:var(--font-mono);font-size:13px;color:var(--text-bright);">جاري بدء الفحص والتحميل...</strong>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:11px;color:var(--muted);font-family:var(--mono);">التقدم:</span>
+        <span id="ingest-progress-pct" style="font-family:var(--font-mono);font-size:16px;color:var(--cyan);font-weight:800;">0%</span>
+      </div>
+    </div>
+    
+    <!-- Outer Track -->
+    <div style="height:12px;background:var(--panel);border-radius:6px;overflow:hidden;border:1px solid var(--line);position:relative;">
+      <div id="ingest-progress-bar" style="height:100%;width:0%;background:linear-gradient(90deg, var(--blue), var(--cyan));border-radius:6px;box-shadow:0 0 14px var(--cyan-glow);transition:width 0.25s cubic-bezier(0.4, 0, 0.2, 1);"></div>
+    </div>
+
+    <!-- Sub metrics info -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:var(--text-dim);font-family:var(--font-mono);flex-wrap:wrap;gap:8px;">
+      <span id="ingest-files-count">📁 الملفات: 0 / 0</span>
+      <span id="ingest-records-count">🔑 السجلات: 0 مكتشف</span>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+    <input type="text" id="leak-folder-input" placeholder="{{ t('dw_input_placeholder') }}" value="" style="flex:1;min-width:280px;background:var(--panel-secondary);border:1.5px solid var(--line);border-radius:6px;padding:11px 16px;color:var(--cyan);font-family:var(--font-mono);font-size:13px;font-weight:600;">
+    
+    <button type="button" id="btn-pick-folder" class="btn" onclick="pickSystemFolder()" style="background:var(--panel-secondary);border:1.5px solid var(--cyan);color:var(--cyan);font-weight:700;padding:11px 20px;cursor:pointer;border-radius:6px;display:inline-flex;align-items:center;gap:8px;">
+      <span style="font-size:15px;">📂</span>
+      <span>{{ t('dw_btn_browse') }}</span>
+    </button>
+
+    <button type="button" id="btn-parse-folder" class="btn primary" onclick="startCleanAndParse()" style="padding:11px 22px;cursor:pointer;border-radius:6px;display:inline-flex;align-items:center;gap:8px;">
+      <span>⚡</span>
+      <span id="btn-parse-text">{{ t('dw_btn_clean_parse') }}</span>
+    </button>
+
+    <button type="button" id="btn-clear-db" class="btn danger" onclick="clearIntelDatabase()" style="padding:11px 18px;cursor:pointer;border-radius:6px;display:inline-flex;align-items:center;gap:8px;" title="{{ t('dw_btn_wipe') }}">
+      <span>🗑️</span>
+      <span id="btn-wipe-text">{{ t('dw_btn_wipe') }}</span>
+    </button>
+  </div>
+
+  <div id="ingest-status-box" style="display:none;margin-top:14px;padding:12px 14px;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--cyan);">
+    <span class="pulse" style="background:var(--cyan);display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;"></span>
+    <span id="ingest-status-text">...</span>
+  </div>
+</div>
+
+<!-- Main Navigation Tabs (Admin vs Public Portal vs Telemetry) -->
+<div class="view-tabs" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <button class="view-tab-btn active" id="tab-btn-admin" onclick="switchView('admin')">
+      <span>🔐 {{ t('dw_tab_admin') }}</span>
+    </button>
+    <button class="view-tab-btn" id="tab-btn-user" onclick="switchView('user')">
+      <span>🌐 {{ t('dw_tab_checker') }}</span>
+    </button>
+    <button class="view-tab-btn" id="tab-btn-telemetry" onclick="switchView('telemetry')">
+      <span>💻 {{ t('telemetry_tab_title') }}</span>
+    </button>
+  </div>
+  <div>
+    <a href="/darkweb/report" target="_blank" class="btn" style="background:var(--panel-secondary);border:1.5px solid var(--purple);color:var(--purple);font-weight:700;padding:8px 16px;cursor:pointer;border-radius:6px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-size:12px;">
+      <span>📄</span>
+      <span>{{ t('btn_export_report') }}</span>
+    </a>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- 1. ADMIN INTELLIGENCE VIEW                 -->
+<!-- ========================================== -->
+<div id="view-admin" class="view-section active">
+  <!-- Telemetry Stats Grid -->
+  <div class="stats-grid">
+    <div class="stat-card" style="border-top:2px solid var(--red);">
+      <div class="stat-top">
+        <span>{{ t('dw_stat_total') }}</span>
+        <span class="stat-icon" style="color:var(--red);">⚠</span>
+      </div>
+      <strong style="color:var(--red);" id="stat-total-records">0</strong>
+      <div class="stat-foot">{{ t('dw_stat_total_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:2px solid var(--blue);">
+      <div class="stat-top">
+        <span>{{ t('dw_stat_unique') }}</span>
+        <span class="stat-icon" style="color:var(--blue);">◎</span>
+      </div>
+      <strong style="color:var(--blue);" id="stat-unique-domains">0</strong>
+      <div class="stat-foot">{{ t('dw_stat_unique_sub') }}</div>
+    </div>
+
+    <div class="stat-card clickable" onclick="openTopDomainsModal()" title="{{ t('dw_stat_top_domain') }}" style="border-top:2px solid var(--cyan);">
+      <div class="stat-top">
+        <span>{{ t('dw_stat_top_domain') }}</span>
+        <span class="stat-icon" style="color:var(--cyan);">⌘</span>
+      </div>
+      <strong style="color:var(--cyan);font-size:18px;" id="stat-top-domain">—</strong>
+      <div class="stat-foot" id="stat-top-domain-count">{{ t('dw_stat_top_domain_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:2px solid var(--orange);">
+      <div class="stat-top">
+        <span>{{ t('dw_stat_top_country') }}</span>
+        <span class="stat-icon" style="color:var(--orange);">🌐</span>
+      </div>
+      <strong style="color:var(--orange);" id="stat-top-country">—</strong>
+      <div class="stat-foot">{{ t('dw_stat_top_country_sub') }}</div>
+    </div>
+  </div>
+
+  <!-- Main Intelligence Table Panel -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">{{ t('dw_table_eyebrow') }}</div>
+        <h3 id="table-heading-title">{{ t('dw_table_title') }}</h3>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="btn ghost" id="btn-toggle-pass" onclick="togglePasswords()" style="padding:6px 12px;font-size:11px;">
+          👁️ {{ t('dw_toggle_pass') }}
+        </button>
+        <span class="badge" id="records-counter-badge" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);">0 {{ t('dw_records_suffix') }}</span>
+      </div>
+    </div>
+
+    <!-- Search Controls -->
+    <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+      <input type="text" id="domain-search" placeholder="{{ t('dw_search_domain_ph') }}" oninput="onSearchChange()" style="flex:1;min-width:240px;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;padding:9px 14px;color:var(--text);font-family:var(--font-mono);font-size:13px;">
+      
+      <input type="text" id="user-search" placeholder="{{ t('dw_search_user_ph') }}" oninput="onSearchChange()" style="flex:1;min-width:240px;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;padding:9px 14px;color:var(--text);font-family:var(--font-mono);font-size:13px;">
+
+      <button class="btn ghost" onclick="resetFilters()" style="padding:9px 14px;font-size:12px;">
+        {{ t('dw_clear_filters') }}
+      </button>
+    </div>
+
+    <!-- Load Controls -->
+    <div style="display:flex;gap:8px;margin-bottom:16px;align-items:center;flex-wrap:wrap;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;padding:10px 14px;">
+      <span style="font-size:11px;color:var(--muted);font-family:var(--mono);font-weight:600;margin-right:4px;">{{ t('dw_load_records') }}</span>
+      <button class="btn ghost" onclick="loadMore(50)" style="padding:5px 10px;font-size:11px;">+ 50</button>
+      <button class="btn ghost" onclick="loadMore(100)" style="padding:5px 10px;font-size:11px;">+ 100</button>
+      <button class="btn ghost" onclick="loadMore(1000)" style="padding:5px 10px;font-size:11px;">+ 1000</button>
+      
+      <div style="display:flex;align-items:center;gap:6px;margin:0 8px;">
+        <input type="number" id="custom-load-amount" placeholder="{{ t('dw_custom_amount_ph') }}" min="1" max="10000" style="width:75px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:5px 8px;color:#fff;font-family:var(--mono);font-size:11px;">
+        <button class="btn ghost" onclick="loadCustom()" style="padding:5px 10px;font-size:11px;">+ {{ t('dw_load_custom') }}</button>
+      </div>
+
+      <div style="flex:1;"></div>
+
+      <button class="btn primary" id="btn-load-all" onclick="loadAllContinuous()" style="padding:6px 14px;font-size:11px;background:var(--cyan);color:var(--bg);font-weight:700;">
+        🚀 {{ t('dw_load_all') }}
+      </button>
+      <button class="btn danger" id="btn-stop-load" onclick="stopLoading()" style="padding:6px 12px;font-size:11px;">
+        🛑 {{ t('dw_stop') }}
+      </button>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap" style="max-height:560px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;">
+      <table class="data-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="width:50px;">{{ t('dw_th_num') }}</th>
+            <th style="width:170px;">{{ t('dw_th_domain') }}</th>
+            <th>{{ t('dw_th_url') }}</th>
+            <th style="width:200px;">{{ t('dw_th_user') }}</th>
+            <th style="width:150px;">{{ t('dw_th_pass') }}</th>
+            <th style="width:90px;">{{ t('dw_th_country') }}</th>
+            <th style="width:130px;">{{ t('dw_th_date') }}</th>
+          </tr>
+        </thead>
+        <tbody id="leaks-table-body">
+          <tr>
+            <td colspan="7" style="padding:30px;text-align:center;color:var(--text-dim);">
+              {{ t('dw_no_data') }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination Controls -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap;gap:10px;">
+      <div style="font-size:12px;color:var(--text-dim);" id="page-info">
+        --
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn ghost" id="btn-prev-page" onclick="changePage(-1)" style="padding:6px 14px;font-size:11px;" disabled>{{ t('dw_prev') }}</button>
+        <button class="btn ghost" id="btn-next-page" onclick="changePage(1)" style="padding:6px 14px;font-size:11px;" disabled>{{ t('dw_next') }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- 2. PUBLIC DATA BREACH CHECKER VIEW         -->
+<!-- ========================================== -->
+<div id="view-user" class="view-section">
+  <div class="panel" style="max-width:760px;margin:30px auto;text-align:center;padding:40px 30px;">
+    <div style="font-size:42px;margin-bottom:12px;">🛡️</div>
+    <h2 style="font-size:24px;color:#fff;margin-bottom:8px;">{{ t('checker_title') }}</h2>
+    <p style="color:var(--text-dim);font-size:13px;max-width:540px;margin:0 auto 28px;line-height:1.6;">
+      {{ t('checker_desc') }}
+    </p>
+
+    <div style="display:flex;gap:10px;justify-content:center;max-width:550px;margin:0 auto;flex-wrap:wrap;">
+      <input type="text" id="user-breach-input" placeholder="{{ t('checker_ph') }}" onkeydown="if(event.key==='Enter')checkUserBreach()" style="flex:1;min-width:260px;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;padding:12px 16px;color:#fff;font-family:var(--font-mono);font-size:14px;">
+      
+      <button type="button" id="btn-check-user" class="btn primary" onclick="checkUserBreach()" style="padding:12px 24px;font-weight:700;">
+        🔍 {{ t('checker_btn') }}
+      </button>
+    </div>
+
+    <!-- Result Box -->
+    <div id="user-result-box" class="result-card">
+      <h3 id="user-result-title" style="margin-bottom:8px;font-size:16px;"></h3>
+      <div id="user-result-msg" style="font-size:13px;line-height:1.6;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- 2.5. STEALER TELEMETRY & CRYPTO VIEW       -->
+<!-- ========================================== -->
+<div id="view-telemetry" class="view-section">
+  <!-- Telemetry Stats Cards -->
+  <div class="stats-grid" style="margin-bottom:24px;">
+    <div class="stat-card" style="border-top:2px solid var(--purple);">
+      <div class="stat-top">
+        <span>{{ t('telemetry_stat_machines') }}</span>
+        <span class="stat-icon" style="color:var(--purple);">💻</span>
+      </div>
+      <strong style="color:var(--purple);" id="stat-tel-machines">0</strong>
+      <div class="stat-foot">{{ t('telemetry_stat_machines_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:2px solid var(--orange);">
+      <div class="stat-top">
+        <span>{{ t('telemetry_stat_wallets') }}</span>
+        <span class="stat-icon" style="color:var(--orange);">🪙</span>
+      </div>
+      <strong style="color:var(--orange);" id="stat-tel-wallets">0</strong>
+      <div class="stat-foot">{{ t('telemetry_stat_wallets_sub') }}</div>
+    </div>
+
+    <div class="stat-card" style="border-top:2px solid var(--cyan);">
+      <div class="stat-top">
+        <span>{{ t('telemetry_stat_ips') }}</span>
+        <span class="stat-icon" style="color:var(--cyan);">🌐</span>
+      </div>
+      <strong style="color:var(--cyan);" id="stat-tel-ips">0</strong>
+      <div class="stat-foot">{{ t('telemetry_stat_ips_sub') }}</div>
+    </div>
+  </div>
+
+  <!-- Victim Machine Telemetry Panel -->
+  <div class="panel" style="margin-bottom:24px;">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow" style="color:var(--purple);font-weight:700;">{{ t('telemetry_eyebrow') }}</div>
+        <h3 style="margin:2px 0;">{{ t('telemetry_title') }}</h3>
+      </div>
+      <button class="btn ghost" onclick="loadTelemetryViewData()" style="padding:6px 14px;font-size:11px;">
+        🔄 Refresh
+      </button>
+    </div>
+    <div class="table-wrap" style="max-height:480px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;">
+      <table class="data-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="width:150px;">{{ t('telemetry_th_ip') }}</th>
+            <th style="width:160px;">{{ t('telemetry_th_user') }}</th>
+            <th style="width:170px;">{{ t('telemetry_th_os') }}</th>
+            <th>{{ t('telemetry_th_cpu') }}</th>
+            <th>{{ t('telemetry_th_gpu') }}</th>
+            <th style="width:160px;">{{ t('telemetry_th_source') }}</th>
+            <th style="width:130px;">{{ t('telemetry_th_date') }}</th>
+          </tr>
+        </thead>
+        <tbody id="telemetry-table-body">
+          <tr>
+            <td colspan="7" style="padding:30px;text-align:center;color:var(--text-dim);">
+              {{ t('telemetry_no_records') }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Extracted Crypto Wallets Panel -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow" style="color:var(--orange);font-weight:700;">WEB3 & BLOCKCHAIN LEAKS</div>
+        <h3 style="margin:2px 0;">{{ t('crypto_title') }}</h3>
+      </div>
+    </div>
+    <div class="table-wrap" style="max-height:440px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;">
+      <table class="data-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="width:160px;">{{ t('crypto_th_type') }}</th>
+            <th>{{ t('crypto_th_details') }}</th>
+            <th>{{ t('crypto_th_path') }}</th>
+            <th style="width:140px;">{{ t('telemetry_th_date') }}</th>
+          </tr>
+        </thead>
+        <tbody id="crypto-table-body">
+          <tr>
+            <td colspan="4" style="padding:30px;text-align:center;color:var(--text-dim);">
+              {{ t('crypto_no_records') }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- 3. TOP DOMAINS MODAL                       -->
+<!-- ========================================== -->
+<div class="modal-backdrop" id="topDomainsModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span style="font-family:var(--mono);font-size:13px;color:var(--cyan);font-weight:700;">📊 {{ t('modal_domains_title') }}</span>
+      <button style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;" onclick="closeTopDomainsModal()">✖</button>
+    </div>
+    <div style="padding:12px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;">
+      <span style="font-size:11px;color:var(--muted);font-family:var(--mono);">{{ t('modal_sort_label') }}</span>
+      <button class="btn ghost active" id="btn-sort-high" onclick="sortTopDomains('high')" style="padding:4px 10px;font-size:11px;">{{ t('modal_sort_high') }}</button>
+      <button class="btn ghost" id="btn-sort-low" onclick="sortTopDomains('low')" style="padding:4px 10px;font-size:11px;">{{ t('modal_sort_low') }}</button>
+    </div>
+    <div id="modal-domain-list" style="padding:10px 20px;overflow-y:auto;flex:1;max-height:500px;">
+      <!-- Domains list populated dynamically -->
+    </div>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- 4. COMPUTER FOLDER EXPLORER MODAL          -->
+<!-- ========================================== -->
+<div class="modal-backdrop" id="folderBrowserModal" style="display:none;">
+  <div class="modal-box" style="max-width:820px;width:95%;height:80vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:22px;">💻</span>
+        <div>
+          <div style="font-family:var(--mono);font-size:14px;color:var(--cyan);font-weight:700;">{{ t('modal_folder_title') }}</div>
+          <div style="font-size:11px;color:var(--muted);">{{ t('modal_folder_sub') }}</div>
+        </div>
+      </div>
+      <button style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;" onclick="closeFolderModal()">✖</button>
+    </div>
+
+    <!-- Quick Shortcuts Bar -->
+    <div style="padding:8px 20px;background:var(--panel-secondary);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;">
+      <span style="color:var(--muted);font-family:var(--mono);font-weight:600;">⚡ {{ t('modal_quick_shortcuts') }}</span>
+      <button class="btn ghost" onclick="selectFolderDirect('D:\\LEAK DATA')" style="padding:4px 10px;font-size:11px;color:var(--cyan);border-color:var(--cyan);background:var(--mint-bg);" title="D:\LEAK DATA">
+        ⚡ D:\LEAK DATA
+      </button>
+      <button class="btn ghost" onclick="selectFolderDirect('D:\\TelegramProject')" style="padding:4px 10px;font-size:11px;color:var(--blue);border-color:var(--blue-border);">
+        📁 D:\TelegramProject
+      </button>
+      <button class="btn ghost" onclick="selectFolderDirect('D:\\passwords')" style="padding:4px 10px;font-size:11px;color:var(--blue);border-color:var(--blue-border);">
+        📁 D:\passwords
+      </button>
+      <div style="margin-inline-start:auto;">
+        <button class="btn ghost" id="btn-native-win" onclick="triggerNativeFolderPicker()" style="padding:4px 12px;font-size:11px;color:var(--orange);border-color:var(--orange-border);" title="{{ t('modal_win_dialog') }}">
+          🖥️ {{ t('modal_win_dialog') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Breadcrumb & Nav Bar -->
+    <div style="padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel-secondary);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <button class="btn ghost" id="btn-folder-up" onclick="goUpFolder()" style="padding:6px 14px;font-size:12px;" disabled>
+        ⬆️ {{ t('modal_up') }}
+      </button>
+      <button class="btn ghost" onclick="navigateToFolder('')" style="padding:6px 14px;font-size:12px;">
+        💻 {{ t('modal_this_pc') }}
+      </button>
+      <div id="folder-breadcrumb" style="font-family:var(--mono);font-size:12px;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px;background:var(--panel);border-radius:4px;border:1px solid var(--line);">
+        💻 {{ t('modal_this_pc') }}
+      </div>
+    </div>
+
+    <!-- Main Folder List Container -->
+    <div id="folder-items-container" style="padding:16px 20px;overflow-y:auto;flex:1;display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:10px;align-content:start;">
+      <!-- Folders / Drives items rendered dynamically -->
+    </div>
+
+    <!-- Footer with Confirm Selection -->
+    <div style="padding:14px 20px;border-top:1px solid var(--line);background:var(--panel-secondary);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div style="font-size:12px;color:var(--text-dim);display:flex;align-items:center;gap:6px;">
+        <span>{{ t('modal_current_path') }}</span>
+        <strong id="selected-path-display" style="color:var(--cyan);font-family:var(--mono);">—</strong>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn ghost" onclick="closeFolderModal()" style="padding:8px 16px;">{{ t('modal_cancel') }}</button>
+        <button class="btn primary" id="btn-confirm-folder" onclick="confirmSelectedFolder()" style="padding:8px 22px;font-weight:700;" disabled>
+          ✓ {{ t('modal_confirm') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const I18N = {{ translations_json|safe }};
+  function _t(key, fallback = '') {
+    return (I18N && I18N[key]) ? I18N[key] : (fallback || key);
+  }
+
+  let gCurrentPage = 1;
+  let gTotalPages = 1;
+  let gTotalRecords = 0;
+  let gShowPasswords = false;
+  let gSearchTimeout = null;
+  let gIsAutoLoading = false;
+  let gAccumulatedData = [];
+  let gRawTopDomains = [];
+
+  document.addEventListener('DOMContentLoaded', () => {
+    loadStats();
+    loadLeaks(1);
+  });
+
+  function switchView(view) {
+    document.querySelectorAll('.view-tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+
+    if (view === 'user') {
+      document.getElementById('tab-btn-user').classList.add('active');
+      document.getElementById('view-user').classList.add('active');
+      document.getElementById('user-breach-input').focus();
+    } else if (view === 'telemetry') {
+      document.getElementById('tab-btn-telemetry').classList.add('active');
+      document.getElementById('view-telemetry').classList.add('active');
+      loadTelemetryViewData();
+    } else {
+      document.getElementById('tab-btn-admin').classList.add('active');
+      document.getElementById('view-admin').classList.add('active');
+    }
+  }
+
+  async function loadTelemetryViewData() {
+    try {
+      const [telRes, cryptoRes] = await Promise.all([
+        fetch('/darkweb/api/telemetry?limit=100').then(r => r.json()),
+        fetch('/darkweb/api/crypto?limit=100').then(r => r.json())
+      ]);
+
+      if (telRes && telRes.stats) {
+        const mEl = document.getElementById('stat-tel-machines');
+        const wEl = document.getElementById('stat-tel-wallets');
+        const iEl = document.getElementById('stat-tel-ips');
+        if (mEl) mEl.textContent = telRes.stats.unique_machines || 0;
+        if (wEl) wEl.textContent = telRes.stats.total_crypto_artifacts || 0;
+        if (iEl) iEl.textContent = telRes.stats.unique_ips || 0;
+      }
+
+      const telTbody = document.getElementById('telemetry-table-body');
+      if (telTbody) {
+        if (telRes && telRes.records && telRes.records.length > 0) {
+          telTbody.innerHTML = telRes.records.map(r => `
+            <tr>
+              <td style="font-family:var(--font-mono);color:var(--cyan);font-weight:700;">${escapeHtml(r.ip || '—')}</td>
+              <td style="font-family:var(--font-mono);">${escapeHtml(r.username || r.user || '—')}</td>
+              <td>${escapeHtml(r.os || '—')}</td>
+              <td style="font-size:11px;color:var(--text-dim);">${escapeHtml(r.cpu || '—')}</td>
+              <td style="font-size:11px;color:var(--text-dim);">${escapeHtml(r.gpu || '—')}</td>
+              <td style="font-size:11px;font-family:var(--font-mono);color:var(--muted);">${escapeHtml(r.source_file || '—')}</td>
+              <td style="font-size:11px;color:var(--muted);">${escapeHtml(r.date_added ? r.date_added.split('T')[0] : '—')}</td>
+            </tr>
+          `).join('');
+        } else {
+          telTbody.innerHTML = `<tr><td colspan="7" style="padding:30px;text-align:center;color:var(--text-dim);">${_t('telemetry_no_records', 'No telemetry records found.')}</td></tr>`;
+        }
+      }
+
+      const cryptoTbody = document.getElementById('crypto-table-body');
+      if (cryptoTbody) {
+        if (cryptoRes && cryptoRes.records && cryptoRes.records.length > 0) {
+          cryptoTbody.innerHTML = cryptoRes.records.map(c => `
+            <tr>
+              <td style="font-weight:700;color:var(--orange);font-family:var(--font-mono);">${escapeHtml(c.type || c.wallet_type || '—')}</td>
+              <td style="font-family:var(--font-mono);font-size:12px;color:var(--cyan);">${escapeHtml(c.details || c.address || c.value || '—')}</td>
+              <td style="font-family:var(--font-mono);font-size:11px;color:var(--muted);">${escapeHtml(c.path || c.source_file || '—')}</td>
+              <td style="font-size:11px;color:var(--muted);">${escapeHtml(c.date_added ? c.date_added.split('T')[0] : '—')}</td>
+            </tr>
+          `).join('');
+        } else {
+          cryptoTbody.innerHTML = `<tr><td colspan="4" style="padding:30px;text-align:center;color:var(--text-dim);">${_t('crypto_no_records', 'No crypto artifacts found.')}</td></tr>`;
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load telemetry data:', err);
+    }
+  }
+
+  async function loadStats() {
+    try {
+      const res = await fetch('/darkweb/api/stats');
+      const data = await res.json();
+      gTotalRecords = data.total_records || 0;
+      document.getElementById('stat-total-records').textContent = Number(gTotalRecords).toLocaleString();
+      document.getElementById('stat-unique-domains').textContent = Number(data.unique_domains || 0).toLocaleString();
+      
+      if (data.top_domains && data.top_domains.length > 0) {
+        document.getElementById('stat-top-domain').textContent = data.top_domains[0][0];
+        const countStr = Number(data.top_domains[0][1]).toLocaleString();
+        const template = _t('dw_top_domain_count_sub', '{count} recorded leaks');
+        document.getElementById('stat-top-domain-count').textContent = template.replace('{count}', countStr);
+      } else {
+        document.getElementById('stat-top-domain').textContent = "—";
+        document.getElementById('stat-top-domain-count').textContent = _t('dw_stat_top_domain_sub', 'Most frequent target domain');
+      }
+
+      if (data.top_countries && data.top_countries.length > 0) {
+        document.getElementById('stat-top-country').textContent = data.top_countries[0][0];
+      } else {
+        document.getElementById('stat-top-country').textContent = "—";
+      }
+    } catch (e) {
+      console.error("Failed to load stats", e);
+    }
+  }
+
+  async function openTopDomainsModal() {
+    const modal = document.getElementById('topDomainsModal');
+    modal.style.display = 'flex';
+    try {
+      const res = await fetch('/darkweb/api/top_domains?limit=100');
+      gRawTopDomains = await res.json();
+      sortTopDomains('high');
+    } catch(e) {
+      console.error("Failed to load top domains", e);
+    }
+  }
+
+  function closeTopDomainsModal() {
+    document.getElementById('topDomainsModal').style.display = 'none';
+  }
+
+  function sortTopDomains(order) {
+    const container = document.getElementById('modal-domain-list');
+    const highBtn = document.getElementById('btn-sort-high');
+    const lowBtn = document.getElementById('btn-sort-low');
+
+    if (order === 'high') {
+      highBtn.classList.add('active');
+      lowBtn.classList.remove('active');
+      gRawTopDomains.sort((a, b) => b[1] - a[1]);
+    } else {
+      lowBtn.classList.add('active');
+      highBtn.classList.remove('active');
+      gRawTopDomains.sort((a, b) => a[1] - b[1]);
+    }
+
+    if (!gRawTopDomains || gRawTopDomains.length === 0) {
+      container.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-dim);">${_t('modal_no_domains', 'No domain records found.')}</div>`;
+      return;
+    }
+
+    const recordsWord = _t('dw_records_suffix', 'records');
+    container.innerHTML = gRawTopDomains.map(([dom, count]) => `
+      <div class="modal-domain-item" onclick="filterByDomainFromModal('${escapeJs(dom)}')">
+        <span style="color:var(--cyan);font-weight:600;">${escapeHtml(dom)}</span>
+        <span style="color:var(--muted);">${Number(count).toLocaleString()} ${recordsWord}</span>
+      </div>
+    `).join('');
+  }
+
+  function filterByDomainFromModal(domain) {
+    closeTopDomainsModal();
+    document.getElementById('domain-search').value = domain;
+    onSearchChange();
+  }
+
+  async function loadLeaks(page = 1, append = false) {
+    gCurrentPage = page;
+    const domainQuery = (document.getElementById('domain-search').value || '').trim();
+    const userQuery = (document.getElementById('user-search').value || '').trim();
+    
+    const params = new URLSearchParams({
+      page: page,
+      limit: 50,
+      domain: domainQuery,
+      user: userQuery
+    });
+
+    try {
+      const res = await fetch(`/darkweb/api/leaks?${params.toString()}`);
+      const result = await res.json();
+      const rows = result.data || [];
+      const total = result.total || 0;
+      gTotalPages = Math.ceil(total / 50) || 1;
+
+      if (append) {
+        gAccumulatedData = gAccumulatedData.concat(rows);
+      } else {
+        gAccumulatedData = rows;
+      }
+
+      renderTable(gAccumulatedData);
+
+      const badgeTpl = _t('dw_records_badge', '{loaded} loaded / {total} Total');
+      document.getElementById('records-counter-badge').textContent = badgeTpl
+        .replace('{loaded}', Number(gAccumulatedData.length).toLocaleString())
+        .replace('{total}', Number(total).toLocaleString());
+
+      const pageTpl = _t('dw_page_info', 'Page {page} of {total_pages} (Total Records: {total})');
+      document.getElementById('page-info').textContent = pageTpl
+        .replace('{page}', gCurrentPage)
+        .replace('{total_pages}', gTotalPages)
+        .replace('{total}', Number(total).toLocaleString());
+      
+      document.getElementById('btn-prev-page').disabled = (gCurrentPage <= 1);
+      document.getElementById('btn-next-page').disabled = (gCurrentPage >= gTotalPages);
+    } catch (e) {
+      console.error("Failed to fetch leaks", e);
+    }
+  }
+
+  async function loadMore(count) {
+    stopLoading();
+    const pagesToFetch = Math.ceil(count / 50);
+    for (let i = 0; i < pagesToFetch; i++) {
+      if (gCurrentPage + i > gTotalPages) break;
+      await loadLeaks(gCurrentPage + i, true);
+    }
+    gCurrentPage = Math.min(gCurrentPage + pagesToFetch, gTotalPages);
+  }
+
+  function loadCustom() {
+    const val = parseInt(document.getElementById('custom-load-amount').value);
+    if (val && val > 0) {
+      loadMore(val);
+      document.getElementById('custom-load-amount').value = '';
+    }
+  }
+
+  async function loadAllContinuous() {
+    stopLoading();
+    gIsAutoLoading = true;
+    document.getElementById('btn-load-all').disabled = true;
+
+    while (gCurrentPage <= gTotalPages && gIsAutoLoading) {
+      try {
+        await loadLeaks(gCurrentPage, true);
+        gCurrentPage++;
+        await new Promise(r => setTimeout(r, 120));
+      } catch(e) {
+        break;
+      }
+    }
+    stopLoading();
+  }
+
+  function stopLoading() {
+    gIsAutoLoading = false;
+    document.getElementById('btn-load-all').disabled = false;
+  }
+
+  function renderTable(rows) {
+    const tbody = document.getElementById('leaks-table-body');
+    if (!rows || rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="padding:30px;text-align:center;color:var(--text-dim);">${_t('dw_no_data', 'No records found.')}</td></tr>`;
+      return;
+    }
+
+    let html = '';
+    rows.forEach((r) => {
+      const passClass = gShowPasswords ? '' : 'pass-blur';
+      html += `
+        <tr>
+          <td style="color:var(--muted);font-family:var(--mono);">${r.id}</td>
+          <td class="copy-td" style="color:var(--cyan);font-weight:600;font-family:var(--mono);" onclick="copyToClipboard('${escapeJs(r.domain)}', this)" title="${escapeHtml(r.domain)}">${escapeHtml(r.domain)}</td>
+          <td class="copy-td" style="color:var(--text-dim);font-size:11px;" onclick="copyToClipboard('${escapeJs(r.url)}', this)" title="${escapeHtml(r.url || '—')}">${escapeHtml(r.url || '—')}</td>
+          <td class="copy-td" style="color:#fff;font-family:var(--mono);" onclick="copyToClipboard('${escapeJs(r.username)}', this)" title="${escapeHtml(r.username || '—')}">${escapeHtml(r.username || '—')}</td>
+          <td class="copy-td" style="font-family:var(--mono);" onclick="copyToClipboard('${escapeJs(r.password)}', this)">
+            <span class="${passClass}">${escapeHtml(r.password || '—')}</span>
+          </td>
+          <td style="color:var(--text-dim);">${escapeHtml(r.country || 'Unknown')}</td>
+          <td style="color:var(--muted);font-size:11px;">${escapeHtml(r.date_added ? r.date_added.split('T')[0] : '—')}</td>
+        </tr>
+      `;
+    });
+    tbody.innerHTML = html;
+  }
+
+  function togglePasswords() {
+    gShowPasswords = !gShowPasswords;
+    const btn = document.getElementById('btn-toggle-pass');
+    btn.textContent = gShowPasswords ? ("🙈 " + _t('dw_hide_pass', 'Hide Passwords')) : ("👁️ " + _t('dw_show_pass', 'Show Passwords'));
+    document.querySelectorAll('#leaks-table-body .pass-blur').forEach(el => {
+      if (gShowPasswords) el.classList.remove('pass-blur');
+      else el.classList.add('pass-blur');
+    });
+    if (gShowPasswords) {
+      renderTable(gAccumulatedData);
+    }
+  }
+
+  function changePage(delta) {
+    const newPage = gCurrentPage + delta;
+    if (newPage >= 1 && newPage <= gTotalPages) {
+      loadLeaks(newPage, false);
+    }
+  }
+
+  function onSearchChange() {
+    clearTimeout(gSearchTimeout);
+    gSearchTimeout = setTimeout(() => {
+      loadLeaks(1, false);
+    }, 350);
+  }
+
+  function resetFilters() {
+    document.getElementById('domain-search').value = '';
+    document.getElementById('user-search').value = '';
+    loadLeaks(1, false);
+  }
+
+  async function checkUserBreach() {
+    const q = document.getElementById('user-breach-input').value.trim();
+    if (!q) return;
+
+    const btn = document.getElementById('btn-check-user');
+    const oldText = btn.innerHTML;
+    btn.innerHTML = "⏳ " + _t('checker_checking', 'Checking...');
+    btn.disabled = true;
+
+    const resBox = document.getElementById('user-result-box');
+    resBox.style.display = 'none';
+    resBox.className = 'result-card';
+
+    try {
+      const res = await fetch(`/darkweb/api/check_user?query=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      resBox.style.display = 'block';
+
+      if (data && data.length > 0) {
+        resBox.classList.add('leaked');
+        document.getElementById('user-result-title').textContent = "⚠️ " + _t('checker_leaked_title', 'Account Compromised!');
+        const uniqueDomains = [...new Set(data.map(d => d.domain))].join(', ');
+        const subTpl = _t('checker_leaked_sub', 'Found in {count} leaked records.').replace('{count}', `<b>${data.length}</b>`);
+        const sitesTpl = _t('checker_affected_sites', 'Affected websites: {domains}').replace('{domains}', `<b>${escapeHtml(uniqueDomains)}</b>`);
+        const warnTpl = _t('checker_leaked_warning', 'Immediate action required: Change your passwords.');
+        
+        document.getElementById('user-result-msg').innerHTML = `
+          ${subTpl}<br>
+          <span style="color:#fff;font-size:12px;">${sitesTpl}</span><br>
+          <span style="display:inline-block;margin-top:10px;color:var(--orange);font-size:12px;">🚨 ${warnTpl}</span>
+        `;
+      } else {
+        resBox.classList.add('safe');
+        document.getElementById('user-result-title').textContent = "✅ " + _t('checker_safe_title', 'Your data is safe');
+        document.getElementById('user-result-msg').textContent = _t('checker_safe_body', 'No compromised records found matching your query.');
+      }
+    } catch(e) {
+      alert(_t('checker_error', 'Error checking breach: ') + e);
+    } finally {
+      btn.innerHTML = oldText;
+      btn.disabled = false;
+    }
+  }
+
+  let gCurrentBrowsedPath = "";
+  let gCurrentParentPath = "";
+
+  function openFolderBrowserModal() {
+    document.getElementById('folderBrowserModal').style.display = 'flex';
+    const existing = document.getElementById('leak-folder-input').value.trim();
+    if (existing) {
+      navigateToFolder(existing);
+    } else {
+      navigateToFolder("");
+    }
+  }
+
+  function closeFolderModal() {
+    document.getElementById('folderBrowserModal').style.display = 'none';
+  }
+
+  async function navigateToFolder(targetPath) {
+    const container = document.getElementById('folder-items-container');
+    const breadcrumb = document.getElementById('folder-breadcrumb');
+    const display = document.getElementById('selected-path-display');
+    const confirmBtn = document.getElementById('btn-confirm-folder');
+    const upBtn = document.getElementById('btn-folder-up');
+
+    container.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-dim);">⏳ ${_t('modal_loading', 'Loading directories...')}</div>`;
+
+    try {
+      const res = await fetch('/darkweb/api/browse_dir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: targetPath })
+      });
+      const data = await res.json();
+
+      gCurrentBrowsedPath = data.current || "";
+      gCurrentParentPath = data.parent || "";
+
+      if (!gCurrentBrowsedPath) {
+        // At computer drives root
+        breadcrumb.innerHTML = `💻 ${_t('modal_this_pc', 'This PC (Drives)')}`;
+        display.textContent = _t('modal_choose_drive', 'Select a drive or folder');
+        confirmBtn.disabled = true;
+        upBtn.disabled = true;
+
+        if (data.drives && data.drives.length > 0) {
+          const driveLabel = _t('modal_drive_label', 'Local Disk');
+          container.innerHTML = data.drives.map(drv => `
+            <div onclick="navigateToFolder('${escapeJs(drv)}')" style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--panel-secondary);border:1.5px solid var(--line);border-radius:8px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='var(--cyan)';this.style.background='var(--mint-bg)';" onmouseout="this.style.borderColor='var(--line)';this.style.background='var(--panel-secondary)';">
+              <span style="font-size:24px;">💾</span>
+              <div>
+                <b style="color:#fff;font-family:var(--mono);font-size:14px;">${escapeHtml(drv)}</b>
+                <div style="font-size:11px;color:var(--muted);">${driveLabel}</div>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          container.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-dim);">${_t('modal_drives_err', 'Unable to detect drives.')}</div>`;
+        }
+      } else {
+        // Inside a directory
+        breadcrumb.innerHTML = `📁 <b>${escapeHtml(gCurrentBrowsedPath)}</b>`;
+        display.textContent = gCurrentBrowsedPath;
+        confirmBtn.disabled = false;
+        upBtn.disabled = false;
+
+        if (data.folders && data.folders.length > 0) {
+          const selectText = _t('modal_select_btn', 'Select');
+          container.innerHTML = data.folders.map(f => {
+            const fullSubPath = gCurrentBrowsedPath.endsWith('\\') ? (gCurrentBrowsedPath + f) : (gCurrentBrowsedPath + '\\' + f);
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--panel-secondary);border:1px solid var(--line);border-radius:6px;gap:8px;transition:all 0.15s;" onmouseover="this.style.borderColor='var(--cyan)';" onmouseout="this.style.borderColor='var(--line)';">
+                <div onclick="navigateToFolder('${escapeJs(fullSubPath)}')" style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;overflow:hidden;">
+                  <span style="font-size:18px;">📁</span>
+                  <span style="color:var(--text);font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(f)}</span>
+                </div>
+                <button class="btn ghost" onclick="selectFolderDirect('${escapeJs(fullSubPath)}')" style="padding:4px 8px;font-size:11px;color:var(--cyan);border-color:var(--mint-border);white-space:nowrap;background:var(--mint-bg);">
+                  ✓ ${selectText}
+                </button>
+              </div>
+            `;
+          }).join('');
+        } else {
+          container.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-dim);">${_t('modal_no_subfolders', 'This folder contains no subdirectories.')}</div>`;
+        }
+      }
+    } catch(e) {
+      container.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--red);">${_t('modal_open_err', 'Error opening directory: ')} ${e}</div>`;
+    }
+  }
+
+  let gIngestPollTimer = null;
+
+  function updateIngestProgressBar(pct, stageText, filesText, recordsText) {
+    const container = document.getElementById('ingest-progress-container');
+    const bar = document.getElementById('ingest-progress-bar');
+    const pctLabel = document.getElementById('ingest-progress-pct');
+    const stageLabel = document.getElementById('ingest-progress-stage');
+    const filesLabel = document.getElementById('ingest-files-count');
+    const recordsLabel = document.getElementById('ingest-records-count');
+    const pulse = document.getElementById('ingest-pulse');
+
+    if (container) container.style.display = 'block';
+    const cleanPct = Math.min(100, Math.max(0, Math.round(pct)));
+    if (bar) bar.style.width = cleanPct + '%';
+    if (pctLabel) pctLabel.textContent = cleanPct + '%';
+    if (stageLabel && stageText) stageLabel.textContent = stageText;
+    if (filesLabel && filesText) filesLabel.textContent = filesText;
+    if (recordsLabel && recordsText) recordsLabel.textContent = recordsText;
+
+    if (cleanPct >= 100) {
+      if (bar) bar.style.background = 'linear-gradient(90deg, #10b981, #00ff88)';
+      if (pulse) pulse.style.background = '#00ff88';
+      if (pctLabel) pctLabel.style.color = '#00ff88';
+    } else {
+      if (bar) bar.style.background = 'linear-gradient(90deg, var(--blue), var(--cyan))';
+      if (pulse) pulse.style.background = 'var(--cyan)';
+      if (pctLabel) pctLabel.style.color = 'var(--cyan)';
+    }
+  }
+
+  function selectFolderDirect(path) {
+    if (path) {
+      document.getElementById('leak-folder-input').value = path;
+      closeFolderModal();
+      updateIngestProgressBar(0, "تم اختيار المجلد: " + path + " (جاهز للبدء)", "جاهز للفحص", "اضغط 'Clean & Parse' لبدء استخراج البيانات ⚡");
+    }
+  }
+
+  async function triggerNativeFolderPicker() {
+    const btn = document.getElementById('btn-native-win');
+    const oldText = btn.innerHTML;
+    btn.innerHTML = "⏳ " + _t('modal_win_opening', 'Opening Windows Dialog...');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/darkweb/api/pick-folder', { method: 'POST' });
+      const data = await res.json();
+      if (data && data.folder) {
+        document.getElementById('leak-folder-input').value = data.folder;
+        closeFolderModal();
+        updateIngestProgressBar(0, "تم اختيار المجلد: " + data.folder + " (جاهز للبدء)", "جاهز للفحص", "اضغط 'Clean & Parse' لبدء استخراج البيانات ⚡");
+      }
+    } catch(e) {
+      console.warn("Native picker failed or cancelled:", e);
+    } finally {
+      btn.innerHTML = oldText;
+      btn.disabled = false;
+    }
+  }
+
+  function goUpFolder() {
+    navigateToFolder(gCurrentParentPath);
+  }
+
+  function confirmSelectedFolder() {
+    if (gCurrentBrowsedPath) {
+      document.getElementById('leak-folder-input').value = gCurrentBrowsedPath;
+      closeFolderModal();
+      updateIngestProgressBar(0, "تم اختيار المجلد: " + gCurrentBrowsedPath + " (جاهز للبدء)", "جاهز للفحص", "اضغط 'Clean & Parse' لبدء استخراج البيانات ⚡");
+    }
+  }
+
+  function pickSystemFolder() {
+    openFolderBrowserModal();
+  }
+
+  async function startCleanAndParse() {
+    const folder = document.getElementById('leak-folder-input').value.trim();
+    if (!folder) {
+      alert(_t('modal_folder_prompt', 'Please select or enter a leak folder path first.'));
+      return;
+    }
+
+    const btn = document.getElementById('btn-parse-folder');
+    const statusBox = document.getElementById('ingest-status-box');
+    const statusText = document.getElementById('ingest-status-text');
+
+    btn.disabled = true;
+    btn.innerHTML = "⏳ " + _t('modal_btn_parsing', 'Parsing & Cleaning...');
+    statusBox.style.display = "block";
+    statusText.textContent = _t('modal_parse_step1', '1/2 Clearing previous data to ensure pristine records...');
+
+    // Initialize progress bar at 5%
+    updateIngestProgressBar(5, "1/3 جاري تنظيف السجلات القديمة...", "0 / 0 ملفات", "0 سجلات");
+
+    // Start background poller every 200ms
+    if (gIngestPollTimer) clearInterval(gIngestPollTimer);
+    gIngestPollTimer = setInterval(async () => {
+      try {
+        const pRes = await fetch('/darkweb/api/parse-progress');
+        const pData = await pRes.json();
+        if (pData && (pData.active || pData.progress_pct > 0)) {
+          const pct = pData.progress_pct || 5;
+          const stage = pData.current_stage || "جاري فحص واستخراج البيانات...";
+          const files = `📁 ${pData.processed_files || 0} / ${pData.total_files || 0} ملف`;
+          const records = `🔑 ${Number(pData.found_records || 0).toLocaleString()} سجل مكتشف`;
+          updateIngestProgressBar(pct, stage, files, records);
+        }
+      } catch (err) {}
+    }, 200);
+
+    try {
+      // Step 1: Wipe DB first
+      await fetch('/darkweb/api/clear', { method: 'POST' });
+      await loadStats();
+
+      updateIngestProgressBar(15, "2/3 جاري فحص ملفات المجلد واستخراج كلمات المرور...", "بدء قراءة الملفات...", "0 سجلات");
+
+      // Step 2: Parse folder
+      statusText.textContent = _t('modal_parse_step2', '2/2 Scanning, parsing, and cleaning password files inside: ') + folder + "...";
+      const res = await fetch('/darkweb/api/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder_path: folder })
+      });
+      const data = await res.json();
+
+      if (gIngestPollTimer) {
+        clearInterval(gIngestPollTimer);
+        gIngestPollTimer = null;
+      }
+
+      if (data.success) {
+        updateIngestProgressBar(
+          100,
+          `✓ اكتمل التحميل بنجاح! تم استخراج ${Number(data.inserted).toLocaleString()} سجل جديد`,
+          `📁 تم فحص جميع الملفات (${data.total_parsed} إجمالي السجلات)`,
+          `🔑 تم تخطي ${Number(data.skipped_duplicates).toLocaleString()} تكرار`
+        );
+        const successTpl = _t('modal_parse_success', 'Import successful! Extracted {inserted} records (skipped {skipped} duplicates).');
+        statusText.textContent = "✓ " + successTpl
+          .replace('{inserted}', Number(data.inserted).toLocaleString())
+          .replace('{skipped}', Number(data.skipped_duplicates).toLocaleString());
+        await loadStats();
+        await loadLeaks(1, false);
+      } else {
+        updateIngestProgressBar(0, "❌ فشل التحميل: " + (data.error || 'خطأ غير متوقع'), "0 ملفات", "0 سجلات");
+        statusText.textContent = "❌ " + _t('modal_parse_error', 'An error occurred: ') + (data.error || 'Failed to parse');
+      }
+    } catch (e) {
+      if (gIngestPollTimer) {
+        clearInterval(gIngestPollTimer);
+        gIngestPollTimer = null;
+      }
+      updateIngestProgressBar(0, "❌ خطأ في الاتصال بالسيرفر", "0 ملفات", "0 سجلات");
+      statusText.textContent = "❌ " + _t('modal_parse_conn_err', 'Server connection error: ') + e;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<span>⚡</span><span id="btn-parse-text">${_t('dw_btn_clean_parse', 'Clean & Parse')}</span>`;
+    }
+  }
+
+  async function clearIntelDatabase() {
+    if (!confirm(_t('modal_wipe_confirm', 'Are you sure you want to completely wipe all records and the database?'))) return;
+
+    const btn = document.getElementById('btn-clear-db');
+    const oldText = btn.innerHTML;
+    btn.innerHTML = "⏳ " + _t('modal_btn_wiping', 'Wiping Data...');
+    btn.disabled = true;
+
+    try {
+      const res = await fetch('/darkweb/api/clear', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        document.getElementById('leak-folder-input').value = "";
+        document.getElementById('ingest-status-box').style.display = 'none';
+        const progContainer = document.getElementById('ingest-progress-container');
+        if (progContainer) progContainer.style.display = 'none';
+        document.getElementById('domain-search').value = "";
+        document.getElementById('user-search').value = "";
+        gAccumulatedData = [];
+        await loadStats();
+        await loadLeaks(1, false);
+        alert("✓ " + _t('modal_wipe_success', 'All records and database cleared successfully!'));
+      }
+    } catch (e) {
+      alert(_t('modal_wipe_fail', 'Failed to clear database: ') + e);
+    } finally {
+      btn.innerHTML = oldText;
+      btn.disabled = false;
+    }
+  }
+
+  function copyToClipboard(text, elem) {
+    if (!text || text === '—') return;
+    navigator.clipboard.writeText(text).then(() => {
+      elem.classList.add('copied-flash');
+      setTimeout(() => elem.classList.remove('copied-flash'), 500);
+    });
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function escapeJs(str) {
+    if (!str) return '';
+    return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+  }
+</script>
+{% endblock %}
