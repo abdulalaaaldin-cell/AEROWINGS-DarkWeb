@@ -1,9 +1,13 @@
-# Python cache only
+# Python environments and cache (never commit)
+.venv/
+venv/
 __pycache__/
 *.py[cod]
 
-# Secrets and local databases (never commit)
+# Secrets, local databases and setup logs (never commit)
 .env
 *.db
 *.db-wal
 *.db-shm
+*.db-journal
+aerowings_setup.log
