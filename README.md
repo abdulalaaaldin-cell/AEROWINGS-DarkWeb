@@ -1,4 +1,9 @@
-# AEROWINGS DarkWeb
+<table>
+  <tr>
+    <td><img src="static/img/logo.png" alt="AEROWINGS" width="120"></td>
+    <td>&nbsp;&nbsp;<h1>AEROWINGS DarkWeb</h1></td>
+  </tr>
+</table>
 
 DarkWeb-only standalone build.
 
