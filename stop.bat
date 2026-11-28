@@ -1,5 +1,4 @@
 @echo off
-echo Stopping ReconForge server on port 5000...
-for /f "tokens=5" %%a in ('netstat -ano ^| findstr :5000 ^| findstr LISTENING') do taskkill /F /PID %%a
-echo Done!
+"%~dp0AeroWings.exe" /stop
+echo AeroWings DarkWeb stopped. Port 5010 is free.
 timeout /t 2 >nul
