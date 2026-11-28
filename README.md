@@ -10,7 +10,7 @@ DarkWeb-only standalone build.
 2. It opens `http://127.0.0.1:5010/darkweb` in your browser.
 3. An AEROWINGS icon appears in the system tray. **Right-click → Exit** stops the server and frees port 5010.
 
-If Python 3 is not installed, install it from https://www.python.org/downloads/ and enable **Add Python to PATH**. On first run the launcher checks dependencies and runs `pip install -r requirements.txt` automatically (log: `aerowings_setup.log`).
+The `runtime` folder contains a portable Python with all dependencies already installed — **no Python installation and no internet connection are needed**. Keep `runtime` next to `AEROWINGS.exe`. If the runtime folder is missing, the launcher falls back to a local Python 3 installation and installs requirements automatically (log: `aerowings_setup.log`).
 
 ## Fixed port
 
