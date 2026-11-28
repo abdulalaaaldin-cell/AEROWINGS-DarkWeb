@@ -10,7 +10,7 @@ import darkweb_engine
 from ports import PORT_POOL, pick_free_port
 
 ROOT = Path(__file__).resolve().parent
-DB = ROOT / "data" / "airwings.db"
+DB = ROOT / "data" / "aerowings.db"
 DATA = ROOT / "data"
 WORDLISTS = DATA / "wordlists"
 DATA.mkdir(exist_ok=True)
@@ -29,7 +29,7 @@ for d in TOOL_DIRS:
         os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("AIRWINGS_SECRET", "airwings-local-secret-key-2026")
+app.secret_key = os.environ.get("AEROWINGS_SECRET", "aerowings-local-secret-key-2026")
 
 from translations import t as tr_lookup, TRANSLATIONS
 
@@ -84,10 +84,10 @@ def set_system_lang(lang_name):
 
 @app.context_processor
 def inject_ports():
-    cookie_theme = request.cookies.get("airwings_theme")
+    cookie_theme = request.cookies.get("aerowings_theme")
     active_theme = cookie_theme if cookie_theme in ("default", "telegram", "crimson", "cyberpunk") else get_system_theme()
 
-    cookie_lang = request.cookies.get("airwings_lang")
+    cookie_lang = request.cookies.get("aerowings_lang")
     active_lang = cookie_lang if cookie_lang in ("en", "ar") else get_system_lang()
 
     return {
@@ -107,7 +107,7 @@ def api_set_theme():
     t = data.get("theme", "default")
     saved = set_system_theme(t)
     resp = jsonify({"success": True, "theme": saved})
-    resp.set_cookie("airwings_theme", saved, max_age=31536000, path="/", samesite="Lax")
+    resp.set_cookie("aerowings_theme", saved, max_age=31536000, path="/", samesite="Lax")
     return resp
 
 @app.route("/api/set-lang", methods=["POST"])
@@ -117,7 +117,7 @@ def api_set_lang():
     l = data.get("lang", "ar")
     saved = set_system_lang(l)
     resp = jsonify({"success": True, "lang": saved})
-    resp.set_cookie("airwings_lang", saved, max_age=31536000, path="/", samesite="Lax")
+    resp.set_cookie("aerowings_lang", saved, max_age=31536000, path="/", samesite="Lax")
     return resp
 
 TELEGRAM_CONFIG_FILE = os.path.join(os.path.dirname(__file__), "data", "telegram_config.json")
@@ -154,7 +154,7 @@ def send_telegram_alert(text):
             "text": text,
             "parse_mode": "HTML"
         }).encode("utf-8")
-        req = urllib.request.Request(url, data=payload, headers={"User-Agent": "Air Wings-Alert/1.0"})
+        req = urllib.request.Request(url, data=payload, headers={"User-Agent": "AEROWINGS-Alert/1.0"})
         with urllib.request.urlopen(req, timeout=8) as r:
             res = json.loads(r.read().decode("utf-8"))
             if res.get("ok"):
@@ -179,7 +179,7 @@ def api_telegram_test():
     if token and cid:
         save_telegram_config(data)
     text = (
-        "🚨 <b>[Air Wings Security Operations]</b>\n"
+        "🚨 <b>[AEROWINGS Security Operations]</b>\n"
         "✅ <i>Telegram Alert Integration Active!</i>\n\n"
         "Push notifications for automated reconnaissance pipelines and DarkWeb threat intelligence are now connected."
     )
@@ -516,7 +516,7 @@ def run_process_cancellable(cmd, timeout=180, target_id=None):
     except subprocess.TimeoutExpired:
         p.kill()
         out, err = p.communicate()
-        err += "\n[Air Wings] Subprocess halted after maximum allotted timeout."
+        err += "\n[AEROWINGS] Subprocess halted after maximum allotted timeout."
         return out, err, 124
     finally:
         if target_id is not None:
@@ -661,7 +661,7 @@ def _background_scan_worker(target_id, domain, mode="fast"):
                 cfg = get_telegram_config()
                 if cfg.get("alert_scans"):
                     send_telegram_alert(
-                        f"🛡️ Air Wings Scan Completed!\nTarget: {t_domain}\nMode: {pipeline_def['name']}\nAssets Discovered: {final_count}\nFinished At: {now()}"
+                        f"🛡️ AEROWINGS Scan Completed!\nTarget: {t_domain}\nMode: {pipeline_def['name']}\nAssets Discovered: {final_count}\nFinished At: {now()}"
                     )
             except Exception as e:
                 print("Telegram scan alert error:", e)
@@ -1489,7 +1489,7 @@ def guidelines_page():
 @app.route("/health")
 def health():
     return {
-        "app": "Air Wings",
+        "app": "AEROWINGS",
         "database": DB.exists(),
         "python": os.sys.version.split()[0],
         "tools": {k: shutil.which(v["cmd"]) is not None for k, v in TOOLS.items()},
@@ -2201,7 +2201,7 @@ def ai_export_run(run_id):
     except Exception:
         run_dict["data"] = {}
 
-    filename = f"airwings_{run_dict['source_type']}_{run_dict['target']}_{run_id}.json"
+    filename = f"aerowings_{run_dict['source_type']}_{run_dict['target']}_{run_id}.json"
     return Response(json.dumps(run_dict, indent=2), mimetype="application/json", headers={"Content-Disposition": f"attachment;filename={filename}"})
 
 @app.route("/ai/runs/<int:run_id>/delete", methods=["POST"])
@@ -2432,7 +2432,7 @@ def target_takeover_check(target_id):
             # If CNAME matched or sub matches kw, probe body
             if matched or cname_kw in sub.lower():
                 try:
-                    req = urllib.request.Request(f"http://{sub}", headers={"User-Agent": "Mozilla/5.0 Air Wings-Auditor/1.0"})
+                    req = urllib.request.Request(f"http://{sub}", headers={"User-Agent": "Mozilla/5.0 AEROWINGS-Auditor/1.0"})
                     with urllib.request.urlopen(req, timeout=3) as resp:
                         body = resp.read().decode("utf-8", errors="ignore")
                         if body_sig.lower() in body.lower():
@@ -2608,7 +2608,7 @@ Be concise, specific, and direct. No bullet points within sections. Total respon
 
 @app.route("/ai/chat/message", methods=["POST"])
 def ai_chat_message():
-    """Contextual AI Security Chat endpoint for any item across Air Wings."""
+    """Contextual AI Security Chat endpoint for any item across AEROWINGS."""
     data = request.get_json(silent=True) or {}
     item = data.get("item") or {}
     messages_raw = data.get("messages") or []
@@ -2634,8 +2634,8 @@ def ai_chat_message():
     item_data = item.get("data", {})
 
     context_lines = [
-        "You are Air Wings Contextual AI Copilot, an expert offensive application security and penetration testing assistant.",
-        "You are embedded directly into Air Wings attack surface management platform.",
+        "You are AEROWINGS Contextual AI Copilot, an expert offensive application security and penetration testing assistant.",
+        "You are embedded directly into AEROWINGS attack surface management platform.",
         f"The user is inspecting a specific {item_type} during an authorized assessment.",
         f"Item Title / Target: {item_title}",
         f"Item Type: {item_type}"
@@ -2710,5 +2710,5 @@ if __name__ == "__main__":
     os.environ.setdefault("RECON_PORT_FIXED", str(port))
     os.environ.setdefault("DARKWEB_PORT_FIXED", str(pick_free_port(exclude=(port,))))
     debug_mode = os.environ.get("FLASK_DEBUG", "0") in ("1", "true", "True")
-    print(f"[*] Air Wings running on http://127.0.0.1:{port}/")
+    print(f"[*] AEROWINGS running on http://127.0.0.1:{port}/")
     app.run(host="127.0.0.1", port=port, debug=debug_mode)

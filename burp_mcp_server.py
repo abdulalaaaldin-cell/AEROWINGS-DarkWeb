@@ -1,5 +1,5 @@
 """
-Air Wings - Burp Suite FastMCP Server
+AEROWINGS - Burp Suite FastMCP Server
 Exposes Burp Suite proxy history, sitemap, and JavaScript assets as Model Context Protocol (MCP) tools.
 
 Usage:
@@ -18,7 +18,7 @@ except (ImportError, ModuleNotFoundError):
         FastMCP = None
 
 # Initialize FastMCP Server
-mcp = FastMCP("Air Wings-BurpBridge")
+mcp = FastMCP("AEROWINGS-BurpBridge")
 
 BURP_API_URL = os.environ.get("BURP_API_URL", "http://127.0.0.1:1337/v0.1")
 BURP_API_KEY = os.environ.get("BURP_API_KEY", "")

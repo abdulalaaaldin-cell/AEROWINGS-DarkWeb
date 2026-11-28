@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}AI Copilot · Air Wings{% endblock %}
+{% block title %}AI Copilot · AEROWINGS{% endblock %}
 {% block crumb %}AI COPILOT{% endblock %}
 
 {% block content %}
@@ -28,7 +28,7 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
       <div>
         <strong>{{ t('ai_burp_disconnected') }}</strong>
-        <span>Air Wings requires Burp Suite MCP Server active on port <code>9876</code>. Action buttons are disabled until Burp is reachable.</span>
+        <span>AEROWINGS requires Burp Suite MCP Server active on port <code>9876</code>. Action buttons are disabled until Burp is reachable.</span>
       </div>
     </div>
     <button onclick="checkBurpStatus(true)" class="btn-recheck">Retry Connection</button>
@@ -215,7 +215,7 @@
       <!-- Ingest Control Card -->
       <div class="ai-card">
         <h3 class="card-title">Ingest Burp Traffic into Project</h3>
-        <p class="card-desc">Pulls captured hosts, subdomains, and endpoints for a domain and automatically maps them into a Air Wings project.</p>
+        <p class="card-desc">Pulls captured hosts, subdomains, and endpoints for a domain and automatically maps them into a AEROWINGS project.</p>
 
         <form id="ingest-form" onsubmit="executeTab2Ingest(event)">
           <div class="form-group" style="margin-bottom:12px;">
@@ -224,7 +224,7 @@
           </div>
 
           <div class="form-group" style="margin-bottom:16px;">
-            <label class="field-label">Destination Air Wings Project</label>
+            <label class="field-label">Destination AEROWINGS Project</label>
             <select id="ingest-project-id" required>
               {% for p in projects %}
               <option value="{{ p.id }}">{{ p.name }}</option>
@@ -629,7 +629,7 @@
 
 <style>
 /* -------------------------------------------------------------------------
-   AIRWINGS AI COPILOT V2 - FOCUSED WORKFLOW STYLES
+   AEROWINGS AI COPILOT V2 - FOCUSED WORKFLOW STYLES
    Accent Color: Cyber Green #00ff88
    ------------------------------------------------------------------------- */
 .ai-container {
@@ -1900,7 +1900,7 @@ function exportCompassJSON() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `airwings_compass_${domain}.json`;
+  a.download = `aerowings_compass_${domain}.json`;
   a.click();
 }
 

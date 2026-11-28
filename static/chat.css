@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Air Wings Contextual AI Copilot Chat Styles
-   Theme: Air Wings Cyber Dark & Matrix Green (#00ff88)
+   AEROWINGS Contextual AI Copilot Chat Styles
+   Theme: AEROWINGS Cyber Dark & Matrix Green (#00ff88)
    ========================================================================== */
 
 /* Button styles for triggering chat across the application */
@@ -574,7 +574,7 @@
 
 
 /* ==========================================================================
-   Air Wings Multi-Theme Overrides for Contextual AI Chat
+   AEROWINGS Multi-Theme Overrides for Contextual AI Chat
    ========================================================================== */
 html[data-theme="crimson"] .rf-chat-launcher {
   background: linear-gradient(135deg, #ff2a5f, #ff6b8b);

@@ -1,5 +1,5 @@
 """
-Attack Compass Engine - Air Wings
+Attack Compass Engine - AEROWINGS
 Intelligent triage, passive static analysis, and opt-in active probing engine.
 """
 
@@ -22,7 +22,7 @@ from urllib3.util.retry import Retry
 from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parent
-DB = ROOT / "data" / "airwings.db"
+DB = ROOT / "data" / "aerowings.db"
 
 # ---------------------------------------------------------------------------
 # Session with sane timeouts and limits
@@ -41,7 +41,7 @@ def get_safe_session(max_retries=1):
     session.mount("http://", adapter)
     session.mount("https://", adapter)
     session.headers.update({
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Air Wings-AttackCompass/1.0",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AEROWINGS-AttackCompass/1.0",
         "Accept": "*/*",
     })
     return session

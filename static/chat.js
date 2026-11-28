@@ -1,5 +1,5 @@
 /**
- * Air Wings Contextual AI Copilot Chat Client
+ * AEROWINGS Contextual AI Copilot Chat Client
  * Universal component shared across all application pages.
  */
 
@@ -478,7 +478,7 @@
             ${isUser ? escapeHtml(m.content).replace(/\n/g, '<br>') : formatMarkdown(m.content)}
           </div>
           <div class="rf-msg-meta">
-            <span>${isUser ? 'You' : '⚡ Air Wings AI'}</span>
+            <span>${isUser ? 'You' : '⚡ AEROWINGS AI'}</span>
             <span>&bull;</span>
             <span>${m.time || ''}</span>
           </div>

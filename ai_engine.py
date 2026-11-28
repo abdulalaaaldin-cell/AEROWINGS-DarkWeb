@@ -1,5 +1,5 @@
 """
-Air Wings - AI Intelligence & Burp Suite MCP Engine
+AEROWINGS - AI Intelligence & Burp Suite MCP Engine
 Handles JavaScript static extraction, AST/regex parsing, Burp Suite proxy/sitemap ingestion,
 and Gemini LLM structured security analysis.
 """
@@ -31,7 +31,7 @@ except ImportError:
     genai = None
     types = None
 
-logger = logging.getLogger("airwings.ai_engine")
+logger = logging.getLogger("aerowings.ai_engine")
 
 # ---------------------------------------------------------------------------
 # Common JS Vendor Blacklist (to avoid wasting tokens on React, jQuery, etc.)
@@ -771,7 +771,7 @@ class AutoTester:
         s.verify = False          # targets may have self-signed certs
         s.max_redirects = 3
         s.headers.update({
-            "User-Agent": "Mozilla/5.0 (Air Wings Security Scanner)",
+            "User-Agent": "Mozilla/5.0 (AEROWINGS Security Scanner)",
             "Accept":     "text/html,application/json,*/*"
         })
         return s
@@ -1997,7 +1997,7 @@ Return ONLY a JSON array, no prose."""
                                 new_path = path + ("?" if "?" not in path else "&") + \
                                            f"{param}={urllib.parse.quote(collab_url, safe='')}"
                                 raw_req = (f"GET {new_path} HTTP/1.1\r\nHost: {self._host}\r\n"
-                                           f"User-Agent: Air Wings/1.0\r\nConnection: close\r\n\r\n")
+                                           f"User-Agent: AEROWINGS/1.0\r\nConnection: close\r\n\r\n")
                                 try:
                                     await session.call_tool("send_http1_request", {
                                         "content": raw_req,
